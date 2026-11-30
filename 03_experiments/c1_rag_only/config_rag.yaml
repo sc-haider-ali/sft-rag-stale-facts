@@ -1,0 +1,12 @@
+embedding_model: BAAI/bge-small-en-v1.5
+alternative_embedding_models:
+  - BAAI/bge-small-en-v1.5
+  - BAAI/bge-base-en-v1.5
+chunk_size: 512
+chunk_overlap: 64
+top_k: 5
+top_k_sweep: [3, 5, 10]
+similarity_threshold: 0.4
+threshold_sweep: [0.3, 0.4, 0.6]
+index_path: "index/pieas.faiss"
+metadata_path: "index/pieas_meta.jsonl"

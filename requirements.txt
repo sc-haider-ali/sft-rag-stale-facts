@@ -1,0 +1,43 @@
+# PIEAS Chatbot Research — full environment
+# Regenerate the pinned version list after installing:
+#   pip freeze > requirements.lock.txt   (commit the lock file, keep this one hand-curated)
+#
+# System-level prerequisite (NOT pip — install via apt):
+#   sudo apt-get install tesseract-ocr
+#   sudo apt-get install tesseract-ocr-urd   # only if OCR_LANGUAGES = "eng+urd" in config.py
+
+# --- Phase 1: 01_data_collection ---
+requests
+beautifulsoup4
+pymupdf
+python-dotenv
+pytesseract
+pillow
+pydantic
+tqdm
+google-genai        # if using Gemini for --mode generate
+openai              # if using local vLLM/Ollama OpenAI-compatible endpoint instead
+vllm                # only needed on the machine actually serving the local model
+
+# --- Phase 3: 03_experiments (base model, LoRA SFT, RAG) ---
+torch
+transformers
+peft
+trl
+accelerate
+bitsandbytes
+sentence-transformers   # for bge-small-en-v1.5 embeddings
+faiss-cpu               # swap for faiss-gpu if you want the index build on GPU
+pyyaml
+
+# --- Phase 4: 04_evaluation ---
+bert-score
+rouge-score
+scipy
+statsmodels             # Fleiss' Kappa
+pandas
+openpyxl                # read/write the .xlsx test-set and annotation sheets
+
+# --- Phase 5: 05_analysis ---
+matplotlib
+numpy

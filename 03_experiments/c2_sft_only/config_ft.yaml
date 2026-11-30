@@ -1,0 +1,22 @@
+base_model: meta-llama/Meta-Llama-3.1-8B-Instruct
+alternative_base_models:
+  - meta-llama/Meta-Llama-3.1-8B-Instruct
+  - meta-llama/Llama-3.2-3B-Instruct
+  - Qwen/Qwen2.5-7B-Instruct
+lora_rank: 16
+lora_alpha: 32
+rank_sweep: [8, 16, 64]
+alpha_sweep: [16, 32, 128]
+lora_dropout: 0.05
+target_modules: all_linear
+lr: 2.0e-4
+batch_size: 4
+grad_accum: 4
+epochs: 3
+scheduler: cosine
+max_seq_length: 2048
+output_dir: ./checkpoints
+train_path: ../../02_dataset/processed/pieas_llama_train.json
+val_path: ../../02_dataset/processed/pieas_llama_val.json
+report_to: ["wandb", "tensorboard"]
+seed: 42

@@ -42,9 +42,18 @@ docs/
 
 # Data — no public release before institutional permission
 02_dataset/processed/
+02_dataset/quarantine/
+02_dataset/cleaned/
+02_dataset/stats/crawl_audit.md
+.venv-vllm/
+.venv-docling/
 00_testset/*
 !00_testset/*.gs
 01_data_collection/manual_external_data.jsonl
 04_evaluation/test_questions/*
 !04_evaluation/test_questions/*.py
 04_evaluation/tier3_human_eval/*.xlsx
+02_dataset/stats/extract_stats.md
+02_dataset/stats/clean_stats.md
+02_dataset/tables/
+02_dataset/stats/table_log.md

@@ -1,12 +1,8 @@
+# Frozen RAG settings (plan M4 and section 8). Paths live in shared/paths.py.
+# The code reads the index's own index_info.json; this file documents the choices.
 embedding_model: BAAI/bge-small-en-v1.5
-alternative_embedding_models:
-  - BAAI/bge-small-en-v1.5
-  - BAAI/bge-base-en-v1.5
-chunk_size: 512
-chunk_overlap: 64
+chunk_tokens_max: 500        # bge tokens per chunk (bge-small reads at most 512)
+chunk_overlap_tokens: 64
 top_k: 5
-top_k_sweep: [3, 5, 10]
-similarity_threshold: 0.4
-threshold_sweep: [0.3, 0.4, 0.6]
-index_path: "index/pieas.faiss"
-metadata_path: "index/pieas_meta.jsonl"
+similarity_threshold: null   # no threshold: always top 5
+query_prefix: "Represent this sentence for searching relevant passages: "   # decided 2026-12-04

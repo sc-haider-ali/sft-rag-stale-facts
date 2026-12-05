@@ -5,6 +5,9 @@ Output: 02_dataset/processed/train_preaudit.jsonl, val_preaudit.jsonl, dedup_log
         ("preaudit": leak_audit.py runs after the test-set lock and writes the final files)
 
 Rules (plan M7 step 4):
+  - A question that names a source FILE is dropped (that version only), e.g. "proclaim 165":
+    PDF file names became document titles and Qwen copied them into questions; no student
+    asks that way (added 2026-12-05 after the Llama pilot; 28 versions).
   - Near-duplicate = character 5-gram Jaccard >= 0.85 between two QUESTIONS with different
     fact_ids. (The three versions of one fact look alike on purpose and are never compared.)
     Candidates come from MinHash LSH; every candidate pair is then checked exactly.
@@ -29,6 +32,7 @@ from __future__ import annotations
 import argparse
 import json
 import random
+import re
 import sys
 import zlib
 from collections import Counter, defaultdict
@@ -42,6 +46,7 @@ sys.path.insert(0, str(ROOT))
 from shared import paths as P  # noqa: E402
 
 JACCARD = 0.85
+FILE_REF_RE = re.compile(r"\bproclaim\s*\d+|\.pdf\b|\bpdf\b|_pdf", re.I)
 AMBIGUOUS = 0.95        # same-year questions this alike with different answers are both dropped
 NUM_PERM, BANDS = 64, 16          # 16 bands of 4 rows: pairs from about Jaccard 0.5 up become candidates
 VAL_SHARE = 0.10
@@ -67,7 +72,6 @@ def grams(s: str, k: int = 5) -> set[str]:
 
 
 def years_in(s: str) -> set[str]:
-    import re
     return set(re.findall(r"(?<!\d)(?:19|20)\d{2}(?!\d)", s))
 
 
@@ -96,6 +100,9 @@ def main() -> None:
     n_before = len(pairs)
     pairs = [p for p in pairs if p["doc_id"] in library]
     out_of_library = n_before - len(pairs)
+    n_before = len(pairs)
+    pairs = [p for p in pairs if not FILE_REF_RE.search(p["question"])]
+    names_file = n_before - len(pairs)
     # newest documents first, so "keep the first" means "keep the newest"
     pairs.sort(key=lambda p: (-(p.get("doc_year") or 0), p["pair_id"]))
 
@@ -170,6 +177,7 @@ def main() -> None:
     write_jsonl(P.PROCESSED_DIR / "val_preaudit.jsonl", val)
     log = {"at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "sources": args.sources,
            "pairs_removed_doc_not_in_library": out_of_library,
+           "pairs_removed_question_names_file": names_file,
            "pairs_in": len(pairs), "lsh_candidates": len(cand),
            "removed": dict(Counter(reason.values())), "conflicts_seen": len(conflicts),
            "conflicts_by_resolution": dict(Counter(c["resolved"] for c in conflicts)),

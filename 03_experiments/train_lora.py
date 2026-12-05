@@ -272,8 +272,8 @@ def main() -> None:
 
     info = {"model": args.model, "hf_id": cfg["hf_id"], "seed": args.seed, "epochs": args.epochs, "tag": args.tag,
             "finished_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-            "train_file": str(args.train.relative_to(ROOT)), "train_sha256": sha256_file(args.train),
-            "val_file": str(args.val.relative_to(ROOT)), "val_sha256": sha256_file(args.val),
+            "train_file": str(args.train.resolve().relative_to(ROOT)), "train_sha256": sha256_file(args.train),
+            "val_file": str(args.val.resolve().relative_to(ROOT)), "val_sha256": sha256_file(args.val),
             "n_train": len(train_ds), "n_val": len(val_ds), "prompt_hash": PR.prompt_hash(),
             "lora": {"r": LORA_R, "alpha": LORA_ALPHA, "dropout": LORA_DROPOUT, "target": "all-linear",
                      "layers": len(lora_layers), "kinds": kinds, "trainable_params": trainable},

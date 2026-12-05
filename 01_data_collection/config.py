@@ -152,6 +152,19 @@ NAME_CHECK_MAX_CNIC          = 2    # 12345-1234567-1
 NAME_CHECK_MAX_PARENT_MARKS  = 4    # "S/O", "D/O", "Father Name"
 NAME_CHECK_MAX_ROLL_ROWS     = 15   # lines that start with a serial and contain a roll/registration number
 
+# Corpus scope (decided 2026-12-04): information about PIEAS as an institution.
+# Research-article PDFs hosted by PIEAS's journal (PJNM) are science, not institutional
+# facts, and were 34% of the text. They are left out of BOTH the search index and the
+# training data, so SFT and RAG always learn from the same documents. The journal's own
+# web pages (what it is, who publishes it) stay.
+SCOPE_EXCLUDE_URL_PATTERNS = [
+    (r"^https?://pjnm\.pieas\.edu\.pk/pdf/", "journal research article"),
+    # Decided 2026-12-04: a public notice naming individual bond defaulters, with CNICs. It
+    # escaped the name-list check (2 CNICs; the limit is "more than 2"). Plan guardrail 1:
+    # no name lists, no personal data about individuals.
+    (r"^https?://www\.pieas\.edu\.pk/publicnotices/defaulters", "notice naming individuals"),
+]
+
 # =============================================================================
 # Cleaning & token chunking
 # =============================================================================

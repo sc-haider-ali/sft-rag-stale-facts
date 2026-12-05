@@ -39,6 +39,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from shared import paths as P  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from clean import scrub  # noqa: E402  (same personal-data rules as the cleaned text)
 
 FEE_MAX = 10_000_000
 IMAGE_LONG_SIDE = 2400        # px; Qwen reads small print well at this size
@@ -348,7 +350,17 @@ def cmd_merge(_args) -> None:
     kept, dropped = [], []
     tally = Counter()
 
+    def scrubbed(s: str) -> str:
+        out, n = scrub(s or "")
+        for k, v in n.items():
+            tally[("all", f"personal data scrubbed: {k}")] += v
+        return out
+
     def emit(d, kind, readers, agreement, table_title, header, section, cells, page, t_idx, r_idx):
+        # Table cells skip clean.py, so they get the same scrub here (CNIC, phone, personal
+        # email, roll number) before anything is checked, written or rendered.
+        cells, header = [scrubbed(c) for c in cells], [scrubbed(h) for h in header]
+        table_title, section = scrubbed(table_title), scrubbed(section)
         bad = sanity(header, cells, table_title)
         base = {"doc_id": d["id"], "page": page, "source_kind": kind, "readers": readers,
                 "cells": cells, "header": header, "section": section, "table_title": table_title}

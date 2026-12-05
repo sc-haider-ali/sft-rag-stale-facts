@@ -299,10 +299,15 @@ def main() -> None:
                                       "(headers and footers), kept once"},
                      "text": "\n".join(sorted(contact_lines.values())), "text_source": "boilerplate"})
 
-    # 4-5. language, length, personal data
+    # 4-5. scope, language, length, personal data
     kept_docs, pii_total = [], Counter()
     for d in docs:
         m = d["meta"]
+        scope = next((why for pat, why in C.SCOPE_EXCLUDE_URL_PATTERNS
+                      if re.search(pat, m.get("url") or "")), None)
+        if scope:
+            dropped.append({"id": m["id"], "url": m.get("url"), "reason": "out_of_scope", "detail": scope})
+            continue
         share = urdu_share(d["text"])
         if share > MAX_URDU_SHARE:
             dropped.append({"id": m["id"], "url": m.get("url"), "reason": "non_english",

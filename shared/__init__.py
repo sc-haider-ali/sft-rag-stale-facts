@@ -1,6 +1,5 @@
-"""
-Shared utility package for PIEAS LLM Domain Adaptation Research.
-"""
-from shared.prompts import SYSTEM_PROMPT, format_rag_prompt, format_direct_prompt
+"""Shared code for the PIEAS SFT-vs-RAG study: paths.py, prompts.py, models.py.
 
-__all__ = ["SYSTEM_PROMPT", "format_rag_prompt", "format_direct_prompt"]
+Import the module you need (`from shared import paths as P`); nothing is imported here, so
+importing one module never pulls in the others.
+"""

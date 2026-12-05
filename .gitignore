@@ -10,6 +10,7 @@
 
 # Phase 3 — large binary artifacts (regenerable from scripts + config)
 03_experiments/*/checkpoints/
+03_experiments/adapters/
 03_experiments/*/index/
 03_experiments/base_model/*
 !03_experiments/base_model/*.py
@@ -56,4 +57,7 @@ docs/
 02_dataset/stats/extract_stats.md
 02_dataset/stats/clean_stats.md
 02_dataset/tables/
+02_dataset/stats/coverage_corpus.json
 02_dataset/stats/table_log.md
+02_dataset/synth/
+02_dataset/stats/verify_log.md

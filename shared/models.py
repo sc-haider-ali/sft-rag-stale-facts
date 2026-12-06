@@ -18,6 +18,15 @@ MODELS = {
         "family": "Microsoft",
         "batch_size": 8, "grad_accum": 2,
     },
+    "gemma4": {
+        "hf_id": "google/gemma-4-12B-it",    # 12B, text + image + audio, Apache-2.0, not gated
+        "family": "Google",
+        "batch_size": 8, "grad_accum": 2,
+        # LoRA on the language model only: the same 7 projection kinds as "all-linear" on the
+        # text-only models, never the image/audio embedders. (PEFT full-matches this regex.)
+        "lora_target": r"model\.language_model\.layers\.\d+\.(self_attn|mlp)\."
+                       r"(q_proj|k_proj|v_proj|o_proj|gate_proj|up_proj|down_proj)",
+    },
     # Backup for phi-4 / Gemma: mistralai/Ministral-3-8B-Instruct-2512-BF16 (text + image, so its
     # LoRA must be restricted to the language model). Add it here when it is needed.
 }

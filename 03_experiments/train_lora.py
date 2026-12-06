@@ -54,7 +54,7 @@ LORA_R, LORA_ALPHA, LORA_DROPOUT = 16, 32, 0.05
 LR, WARMUP_SHARE, MAX_LEN = 2e-4, 0.03, 512
 SMOKE_STEPS, SMOKE_CARDS = 50, 20
 NUM_RE = re.compile(r"\d[\d,]*(?:\.\d+)?")
-VISION_WORDS = ("vision", "visual", "image", "img", "patch_embed", "mm_projector")
+VISION_WORDS = ("vision", "visual", "image", "img", "patch_embed", "mm_projector", "audio")
 
 
 # ----------------------------------------------------------------------------- helpers
@@ -104,14 +104,31 @@ def chat_ids(tok, msgs: list[dict], generation_prompt: bool) -> list[int]:
     return list(enc["input_ids"])
 
 
+def completion_ids(tok, card: dict) -> list[int]:
+    """Answer + the template's end-of-turn marker, e.g. "Rs. 4000<turn|>" for Gemma 4."""
+    text = tok.apply_chat_template(PR.messages(card["question"], answer=card["answer"]), tokenize=False)
+    i = text.rindex(card["answer"])
+    end_of_turn = text[i + len(card["answer"]):].rstrip()
+    return tok(card["answer"] + end_of_turn, add_special_tokens=False)["input_ids"]
+
+
 def encode(tok, card: dict) -> dict:
+    """Prompt (masked) + answer. Normally the rendered conversation starts with the generation
+    prompt. Gemma 4 is the exception: with thinking off, its generation prompt ends with an empty
+    thought block ("<|channel>thought\\n<channel|>") that a rendered past answer drops. There we
+    train on exactly what generation sees: generation prompt + answer + end of turn."""
     prompt = chat_ids(tok, PR.messages(card["question"]), True)
     full = chat_ids(tok, PR.messages(card["question"], answer=card["answer"]), False)
     if full[:len(prompt)] != prompt:
-        raise SystemExit("chat template: the prompt is not a prefix of prompt + answer, so the prompt "
-                         "cannot be masked. Check this model's template before training.")
+        full = prompt + completion_ids(tok, card)
     labels = [-100] * len(prompt) + full[len(prompt):]
     return {"input_ids": full[:MAX_LEN], "labels": labels[:MAX_LEN]}
+
+
+def encode_mode(tok, card: dict) -> str:
+    prompt = chat_ids(tok, PR.messages(card["question"]), True)
+    full = chat_ids(tok, PR.messages(card["question"], answer=card["answer"]), False)
+    return "template" if full[:len(prompt)] == prompt else "generation_prompt+answer+end_of_turn"
 
 
 class Collator:
@@ -198,15 +215,20 @@ def main() -> None:
     train_ds = [encode(tok, c) for c in train_cards]
     val_ds = [encode(tok, c) for c in val_cards]
     lens = [len(x["input_ids"]) for x in train_ds]
+    mode = encode_mode(tok, train_cards[0])
     print(f"cards: train {len(train_ds)}, val {len(val_ds)}; tokens per card: median {int(np.median(lens))}, "
-          f"max {max(lens)} (cut at {MAX_LEN}: {sum(l >= MAX_LEN for l in lens)})")
+          f"max {max(lens)} (cut at {MAX_LEN}: {sum(l >= MAX_LEN for l in lens)}); encoding: {mode}")
+    first = train_ds[0]
+    print("first card as trained -> prompt end:", repr(tok.decode(first["input_ids"][:first["labels"].count(-100)])[-60:]),
+          "| learned part:", repr(tok.decode([t for t in first["labels"] if t != -100])))
 
     seed_all(args.seed)
     model = load_base(cfg["hf_id"])
     model.config.use_cache = False
     model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
     model.enable_input_require_grads()
-    lora = LoraConfig(r=LORA_R, lora_alpha=LORA_ALPHA, lora_dropout=LORA_DROPOUT, target_modules="all-linear",
+    target = cfg.get("lora_target", "all-linear")
+    lora = LoraConfig(r=LORA_R, lora_alpha=LORA_ALPHA, lora_dropout=LORA_DROPOUT, target_modules=target,
                       bias="none", task_type="CAUSAL_LM")
     model = get_peft_model(model, lora)
     lora_layers = [n for n, m in model.named_modules() if hasattr(m, "lora_A") and len(getattr(m, "lora_A", {}))]
@@ -275,8 +297,9 @@ def main() -> None:
             "train_file": str(args.train.resolve().relative_to(ROOT)), "train_sha256": sha256_file(args.train),
             "val_file": str(args.val.resolve().relative_to(ROOT)), "val_sha256": sha256_file(args.val),
             "n_train": len(train_ds), "n_val": len(val_ds), "prompt_hash": PR.prompt_hash(),
-            "lora": {"r": LORA_R, "alpha": LORA_ALPHA, "dropout": LORA_DROPOUT, "target": "all-linear",
+            "lora": {"r": LORA_R, "alpha": LORA_ALPHA, "dropout": LORA_DROPOUT, "target": target,
                      "layers": len(lora_layers), "kinds": kinds, "trainable_params": trainable},
+            "encoding": mode,
             "optim": {"lr": LR, "schedule": "cosine", "warmup_steps": targs.warmup_steps, "batch_size": bs,
                       "grad_accum": ga, "steps": steps, "max_len": MAX_LEN, "bf16": True},
             "minutes": round(minutes, 1), "peak_gpu_gb": round(peak_gb, 1),

@@ -61,3 +61,6 @@ docs/
 02_dataset/stats/table_log.md
 02_dataset/synth/
 02_dataset/stats/verify_log.md
+
+# Model answers on the test set (repeat the test questions)
+04_evaluation/runs/

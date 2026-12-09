@@ -18,6 +18,8 @@ The runs folder is gitignored: it repeats the test questions.
 Run:
   .venv/bin/python 03_experiments/run_test.py --model llama                  # all 318 x C0-C3
   .venv/bin/python 03_experiments/run_test.py --model llama --limit 3 --out-tag smoke
+Extra RAG check (Dec 9; the main runs stay top 5):
+  --top-k 10 --out-tag top10                 search returns 10 passages (runs/retrieval_top10.jsonl)
 """
 from __future__ import annotations
 
@@ -49,11 +51,16 @@ BATCH = {"no_context": 32, "context": 8}
 CONDITIONS = {"C0": (False, False), "C1": (False, True), "C2": (True, False), "C3": (True, True)}
 
 
-def retrieve_all(items: list[dict]) -> dict[str, list[dict]]:
-    """Top-5 passages per question, computed once and reused by every model and condition."""
+def retrieval_file(k: int) -> Path:
+    return RETRIEVAL if k == 5 else RUNS / f"retrieval_top{k}.jsonl"
+
+
+def retrieve_all(items: list[dict], k: int = 5) -> dict[str, list[dict]]:
+    """Top-k passages per question, computed once and reused by every model and condition."""
     test_hash = sha256_file(TEST_SET)
-    if RETRIEVAL.exists():
-        rows = read_jsonl(RETRIEVAL)
+    path = retrieval_file(k)
+    if path.exists():
+        rows = read_jsonl(path)
         if rows and all(r.get("test_sha256") == test_hash for r in rows):
             by_id = {r["id"]: r["hits"] for r in rows}
             if all(it["id"] in by_id for it in items):
@@ -63,12 +70,12 @@ def retrieve_all(items: list[dict]) -> dict[str, list[dict]]:
     all_items = read_jsonl(TEST_SET)          # always retrieve for the full set, so the file is complete
     rows = []
     for it in all_items:
-        hits = r.retrieve_with_metadata(it["question"])
+        hits = r.retrieve_with_metadata(it["question"], k=k)
         rows.append({"id": it["id"], "test_sha256": test_hash,
                      "hits": [{"rank": h["rank"], "score": round(h["score"], 4), "chunk_id": h["chunk_id"],
                                "url": h.get("url"), "kind": h.get("kind"), "text": h["text"]} for h in hits]})
     RUNS.mkdir(parents=True, exist_ok=True)
-    write_jsonl(RETRIEVAL, rows)
+    write_jsonl(path, rows)
     del r
     gc.collect()
     torch.cuda.empty_cache()
@@ -108,8 +115,10 @@ def build_prompts(tok, items: list[dict], hits: dict[str, list[dict]], with_cont
 def run_condition(model, tok, name: str, items: list[dict], hits: dict, out_dir: Path) -> dict:
     _, with_context = CONDITIONS[name]
     prompts = build_prompts(tok, items, hits, with_context)
+    n_passages = max((len(v) for v in hits.values()), default=0)
+    batch = BATCH["no_context"] if not with_context else BATCH["context"] if n_passages <= 5 else 4
     t0 = time.time()
-    res = generate(model, tok, prompts, BATCH["context" if with_context else "no_context"])
+    res = generate(model, tok, prompts, batch)
     secs = time.time() - t0
     rows = []
     for it, r in zip(items, res):
@@ -139,6 +148,7 @@ def main() -> None:
     ap.add_argument("--conditions", default="C0,C1,C2,C3")
     ap.add_argument("--limit", type=int, default=0, help="smoke test: first N items of each set+kind")
     ap.add_argument("--out-tag", default="", help="write to runs/<out-tag>/<model>/ (e.g. smoke)")
+    ap.add_argument("--top-k", type=int, default=5, help="passages per question (main runs: 5)")
     args = ap.parse_args()
 
     from peft import PeftModel
@@ -165,6 +175,8 @@ def main() -> None:
                 keep.append(it)
                 seen[k] = seen.get(k, 0) + 1
         items = keep
+    if args.top_k != 5 and not args.out_tag:
+        raise SystemExit("--top-k runs need their own --out-tag")
     out_dir = (RUNS / args.out_tag if args.out_tag else RUNS) / args.model
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -172,7 +184,7 @@ def main() -> None:
     if total - free > 4e9:
         print(f"WARNING: {(total - free) / 1e9:.1f} GB of GPU memory is already in use (another user?)")
 
-    hits = retrieve_all(items) if any(CONDITIONS[c][1] for c in conds) else {}
+    hits = retrieve_all(items, args.top_k) if any(CONDITIONS[c][1] for c in conds) else {}
     tok = AutoTokenizer.from_pretrained(cfg["hf_id"])
     if tok.pad_token is None:
         tok.pad_token = ("<|finetune_right_pad_id|>" if "<|finetune_right_pad_id|>" in tok.get_vocab()
@@ -203,8 +215,9 @@ def main() -> None:
         "adapter_sha256": (sha256_file(adapter_dir / "adapter_model.safetensors")
                            if (adapter_dir / "adapter_model.safetensors").exists() else None),
         "test_set_sha256": sha256_file(TEST_SET), "n_items": len(items), "limit": args.limit,
-        "retrieval_sha256": sha256_file(RETRIEVAL) if RETRIEVAL.exists() else None,
-        "top_k": 5, "prompt_hash": PR.prompt_hash(), "decoding": "greedy", "max_new_tokens": MAX_NEW,
+        "retrieval_file": str(retrieval_file(args.top_k).relative_to(ROOT)),
+        "retrieval_sha256": sha256_file(retrieval_file(args.top_k)) if retrieval_file(args.top_k).exists() else None,
+        "top_k": args.top_k, "prompt_hash": PR.prompt_hash(), "decoding": "greedy", "max_new_tokens": MAX_NEW,
         "batch": BATCH, "conditions": summaries, "git": git_state(),
         "finished_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "versions": {"torch": torch.__version__, "transformers": transformers.__version__,

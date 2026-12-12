@@ -1,4 +1,4 @@
-"""Three-label judge with two independent judges (decided 2026-12-09, docs/deviations.md entry 26).
+"""Three-label judge with two independent judges (decided 2026-12-09).
 
 Replaces the 1-5 rubric for the paper's numbers. Each answer gets exactly one label from each
 judge, with the same prompt:

@@ -1,4 +1,4 @@
-# Frozen RAG settings (plan M4 and section 8). Paths live in shared/paths.py.
+# Frozen RAG settings. Paths live in shared/paths.py.
 # The code reads the index's own index_info.json; this file documents the choices.
 embedding_model: BAAI/bge-small-en-v1.5
 chunk_tokens_max: 500        # bge tokens per chunk (bge-small reads at most 512)

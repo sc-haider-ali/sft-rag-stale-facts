@@ -10,7 +10,7 @@ count was the first one computed (0.755 on value cells, 2026-12-04); the pair co
 after seeing it, so both are always reported.
 Two counts are reported: all numbers, and numbers in VALUE cells only (every column except the
 first, label column: "G-10" in a route name or "Sessional Exam 1" is a name, not a fact).
-Target (plan R12): about 90%, judged on value cells (decided 2026-12-04, reported with both
+Target: about 90%, judged on value cells (decided 2026-12-04, reported with both
 numbers). If it is lower, fix synthesis for ALL tables and re-run.
 Never change the training set because of the test-side number (that is leak_audit.py's job,
 after the lock).

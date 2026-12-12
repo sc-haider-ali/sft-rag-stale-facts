@@ -1,4 +1,4 @@
-"""Stale-adapter probe (plan section 16, M10): does a fine-tuned model follow an UPDATED document,
+"""Stale-adapter probe: does a fine-tuned model follow an UPDATED document,
 or repeat the value it memorised in training?
 
 Items: the 145 validation questions whose answer is a number (held-out wordings of facts the
@@ -18,11 +18,11 @@ Each answer is labelled by regex: follows_document (has the new value, not the o
 keeps_memorised (old, not new), both, other, refused ("I don't know"). A person hand-checks 50.
 
 Memorised = the adapter's no-context answer on that question had the trained value
-(val_answers.jsonl, written by train_lora.py). The control rule (section 16): compare the fall in
+(val_answers.jsonl, written by train_lora.py). The control rule: compare the fall in
 follow rate (P1 -> P3) on memorised vs not-memorised items. Only if the fall is clearly larger on
 memorised items may the paper say "stale memory".
 
-Old-vs-new documents (added 2026-12-09, docs/deviations.md entry 25): the real website keeps old
+Old-vs-new documents (added 2026-12-09): the real website keeps old
 pages next to new ones (search often ranks the 2024 admission PDF above the 2026 page). So the
 same items are also asked with TWO passages: the original one under its page's year and the
 changed one under the next year, written like index chunks ("[title | year]"), in both orders:

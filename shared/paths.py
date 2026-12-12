@@ -1,5 +1,5 @@
 """One place for every data path, so the scripts that write a file and the ones that
-read it can never disagree (plan M4: "Save to a path from shared/paths.py")."""
+read it can never disagree ("Save to a path from shared/paths.py")."""
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]

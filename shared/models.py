@@ -1,4 +1,4 @@
-"""The tested models and their per-model settings (plan section 12; M1 step 2).
+"""The tested models and their per-model settings.
 
 No Qwen model is ever tested (Qwen wrote the training data), and no OpenAI model (gpt-oss is
 the verifier and judge). The synthesiser is not here: it is paths.SYNTH_MODEL.

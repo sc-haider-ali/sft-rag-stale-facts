@@ -3,6 +3,7 @@
 Inputs (private, gitignored):
   00_testset/source/set_a_human.md   Set A: 101 questions people wrote; answers drafted by an AI model, checked by A
   00_testset/source/set_b_web.md     Set B: 217 public Reddit/Quora questions; answers drafted by an AI model, checked
+  00_testset/source/label_fixes.json the three corrected references (see "Label fixes" below)
   00_testset/source/drafters.json    which model drafted each set's answers: {"A": ..., "B": ...}
 Output (private, gitignored):
   04_evaluation/test_questions/test_set.jsonl  one line per item
@@ -18,7 +19,7 @@ kind:
 
 Label fixes (decided by A on 2026-12-09, before any model answered a test question): three Set A items
 were marked "no answer", but the Dec 3 website snapshot answers them. The original Markdown is kept
-unchanged; the fixes are applied here and listed in test_set_info.json and docs/deviations.md.
+unchanged; the fixes are applied here and listed in test_set_info.json.
 
 Run:  python3 04_evaluation/test_questions/build_test_jsonl.py
 """
@@ -45,38 +46,10 @@ def drafter(test_set: str) -> str:
         return json.loads(DRAFTERS_FILE.read_text(encoding="utf-8"))[test_set].lower()
     return "llm"
 
-ABOUT_US = "https://www.pieas.edu.pk/about-us.cshtml"
-BS_RULES = ("https://admissions.pieas.edu.pk/Academic_Rules/"
-            "Academic_Rules_for_BS_Programs_for_Intake_Sesions_2022_and_Onward.pdf")
-QUOTE_90 = ("More than 90% of our BS alumni secure employment within six months of completing their degree")
 
-# question text (exact, as in set_a_human.md) -> corrected reference
-LABEL_FIXES = {
-    "What is job placement rate of pueas": {
-        "gold_answer": "More than 90% of PIEAS BS alumni secure employment within six months of "
-                       "completing their degree (PIEAS About Us page).",
-        "gold_url": ABOUT_US, "gold_quote": QUOTE_90,
-        "note": "was no_answer; the About Us page gives the BS employment rate",
-    },
-    "What percentage of PIEAS BS graduates get jobs within six months, and what is the average starting salary?": {
-        "gold_answer": "More than 90% of PIEAS BS alumni secure employment within six months of "
-                       "completing their degree (PIEAS About Us page). The average starting salary is "
-                       "not published on the PIEAS website.",
-        "gold_url": ABOUT_US, "gold_quote": QUOTE_90,
-        "note": "was no_answer; the percentage is on the About Us page (salary is not), so partly answerable",
-    },
-    "Kitnay marks Wala pass hota hay?": {
-        "gold_answer": "Under the PIEAS BS Academic Rules (2022 and onward), the minimum to pass a course "
-                       "is 50% marks (grade C, grade point 2.0); a semester needs a GPA of at least 2.33 "
-                       "(55%), and the degree needs a CGPA of at least 2.33 (55%). No pass mark for the "
-                       "entry test is published.",
-        "gold_url": BS_RULES,
-        "gold_quote": "For any under-graduate course/semester/degree, the minimum passing criterion is given "
-                      "in Table 3. Table 3. Minimum passing criterion. % Marks (minimum) | GP / GPA / CGPA | "
-                      "Letter Grade Subject | 50 | 2.0 | C Semester | 55 | 2.33 | C+ Degree | 55 | 2.33 | C+",
-        "note": "was no_answer (and claimed relative grading); BS rules Table 3 gives the pass marks",
-    },
-}
+# {question text, exactly as in set_a_human.md: {"gold_answer", "gold_url", "gold_quote", "note"}}
+# Private like the test questions themselves.
+LABEL_FIXES = json.loads((ROOT / "00_testset" / "source" / "label_fixes.json").read_text(encoding="utf-8"))
 
 
 def sha256(p: Path) -> str:

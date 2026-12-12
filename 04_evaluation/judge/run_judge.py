@@ -1,4 +1,4 @@
-"""LLM judge (plan M8, H3 rubric, H7 prompt): score every model answer against the checked reference.
+"""LLM judge: score every model answer against the checked reference.
 
 The judge is gpt-oss-20b, served locally by vLLM (serve_judge.sh). It is from a different family
 than every tested model, and it never sees the model or condition name. Temperature 0.

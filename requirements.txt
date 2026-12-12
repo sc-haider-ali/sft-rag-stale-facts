@@ -1,43 +1,21 @@
-# PIEAS Chatbot Research — full environment
-# Regenerate the pinned version list after installing:
-#   pip freeze > requirements.lock.txt   (commit the lock file, keep this one hand-curated)
-#
-# System-level prerequisite (NOT pip — install via apt):
-#   sudo apt-get install tesseract-ocr
-#   sudo apt-get install tesseract-ocr-urd   # only if OCR_LANGUAGES = "eng+urd" in config.py
+# Main environment (Python 3.10): crawling, extraction, retrieval, training, test runs, scoring.
+requests==2.34.2
+beautifulsoup4==4.15.0
+lxml==6.2.1
+pymupdf==1.28.2
+docling==2.156.0
+pillow==12.3.0
+openpyxl==3.1.5
+torch==2.13.0
+transformers==5.14.1
+peft==0.21.3
+accelerate==1.15.0
+sentence-transformers==5.6.0
+faiss-cpu==1.14.3
+openai==3.63.0          # client for the local judge servers only
+numpy==2.2.6
+tqdm==4.69.0
+matplotlib==3.10.9
 
-# --- Phase 1: 01_data_collection ---
-requests
-beautifulsoup4
-pymupdf
-python-dotenv
-pytesseract
-pillow
-pydantic
-tqdm
-google-genai        # if using Gemini for --mode generate
-openai              # if using local vLLM/Ollama OpenAI-compatible endpoint instead
-vllm                # only needed on the machine actually serving the local model
-
-# --- Phase 3: 03_experiments (base model, LoRA SFT, RAG) ---
-torch
-transformers
-peft
-trl
-accelerate
-bitsandbytes
-sentence-transformers   # for bge-small-en-v1.5 embeddings
-faiss-cpu               # swap for faiss-gpu if you want the index build on GPU
-pyyaml
-
-# --- Phase 4: 04_evaluation ---
-bert-score
-rouge-score
-scipy
-statsmodels             # Fleiss' Kappa
-pandas
-openpyxl                # read/write the .xlsx test-set and annotation sheets
-
-# --- Phase 5: 05_analysis ---
-matplotlib
-numpy
+# vLLM (card writer, table reader, judges) lives in a second environment, .venv-vllm (Python 3.12):
+#   pip install vllm

@@ -5,7 +5,7 @@ Every card is trained in the no-context format of condition C2:
 The loss is on the answer tokens only (the prompt is masked), so the model learns the facts and
 the short answer style, not to repeat the prompt.
 
-Settings (plan section 12 and M2): LoRA r=16, alpha=32, dropout 0.05, all linear layers,
+Settings: LoRA r=16, alpha=32, dropout 0.05, all linear layers,
 3 epochs, seeds 1-3, bf16, gradient checkpointing, effective batch 16 (shared/models.py),
 learning rate 2e-4 with cosine decay and 3% warmup. The plan does not fix the learning rate;
 2e-4 is the usual LoRA default, chosen before any run and recorded in run_info.json.
@@ -16,7 +16,7 @@ Run:
       --train 02_dataset/processed/train_preaudit.jsonl --val 02_dataset/processed/val_preaudit.jsonl
   # final adapters (train.jsonl / val.jsonl from leak_audit.py)
   .venv/bin/python 03_experiments/train_lora.py --model llama --seed 1 --epochs 3
-  # smoke test (plan M2 step 4): 50 steps on 20 cards, save, reload, answer 3 questions
+  # smoke test: 50 steps on 20 cards, save, reload, answer 3 questions
   .venv/bin/python 03_experiments/train_lora.py --model llama --smoke --train ... --val ...
 
 Output: 03_experiments/adapters/<model>/<tag_>e<epochs>_s<seed>/
@@ -260,7 +260,7 @@ def main() -> None:
     print(f"trained {steps} steps in {minutes:.1f} min; peak GPU memory {peak_gb:.1f} GB; adapter -> {out}")
     history = trainer.state.log_history
 
-    if args.smoke:   # plan M2 step 4: reload the saved adapter on a fresh base and answer 3 questions
+    if args.smoke:   # reload the saved adapter on a fresh base and answer 3 questions
         del trainer, model
         gc.collect()
         torch.cuda.empty_cache()

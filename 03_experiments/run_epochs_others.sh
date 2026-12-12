@@ -1,6 +1,6 @@
 #!/bin/bash
 # Epoch curve for phi-4 and Gemma (decided 2026-12-09): 1 and 10 epochs, seed 1, standard cards,
-# same settings as the 3-epoch main runs. Completes plan S3 (Llama 1/10 epochs is in run_extras.sh).
+# same settings as the 3-epoch main runs. (Llama 1/10 epochs is in run_extras.sh).
 # Waits until every earlier queue (extras, long, top10, idk_others, two_docs, judge3) has ended,
 # then runs the old-vs-new documents test and the 3-label judges for the new epoch runs.
 # Start detached:  tmux new -d -s pieas-epochs 'bash 03_experiments/run_epochs_others.sh; exec bash'

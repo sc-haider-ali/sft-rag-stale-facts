@@ -1,5 +1,5 @@
 #!/bin/bash
-# Old-vs-new documents stale test (decided 2026-12-09, docs/deviations.md entry 25): every finished
+# Old-vs-new documents stale test (decided 2026-12-09): every finished
 # adapter of every model answers the 141 probe items with the old and the updated passage side by
 # side (both orders); base model once per model. Answers only, no training.
 # Waits until run_extras.sh, run_long.sh, run_top10.sh and run_idk_others.sh have all ended.

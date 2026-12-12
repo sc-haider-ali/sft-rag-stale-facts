@@ -1,6 +1,6 @@
 #!/bin/bash
-# Full-sentence answers for phi-4 and Gemma (seed 1), ONLY if the Llama run passes this rule, fixed
-# on 2026-12-09 ~08:00 PC time before the Llama full-sentence result existed (deviations entry 27):
+# answer + evidence for phi-4 and Gemma (seed 1), ONLY if the Llama run passes this rule, fixed
+# on 2026-12-09 ~08:00 PC time before the Llama answer + evidence result existed:
 #   answerable score (judge3: mean of the two judges, or gpt-oss alone if the second is missing),
 #   averaged over C2 and C3: Llama long_e3_s1 >= Llama standard (mean of seeds 1-3) + 5 points.
 # Runs last: waits until every other queue (including run_epochs_others.sh) has ended.
@@ -22,7 +22,7 @@ long = sum(score(f"long_e3_s1/llama/{c}") for c in ("C2", "C3")) / 2
 std_keys = [f"{t}/llama/{c}" for t in ("main", "v2_e3_s2", "v2_e3_s3") for c in ("C2", "C3")]
 std = sum(score(k) for k in std_keys) / len(std_keys)
 ok = long >= std + 5
-print(f"gate: Llama full-sentence answerable score {long:.1f} vs standard 3-seed mean {std:.1f} "
+print(f"gate: Llama answer + evidenceable score {long:.1f} vs standard 3-seed mean {std:.1f} "
       f"(needs +5) -> {'PASS' if ok else 'FAIL'}")
 sys.exit(0 if ok else 1)
 EOF

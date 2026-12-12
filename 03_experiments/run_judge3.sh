@@ -1,5 +1,5 @@
 #!/bin/bash
-# Three-label judging with two judges (decided 2026-12-09, docs/deviations.md entry 26):
+# Three-label judging with two judges (decided 2026-12-09):
 # gpt-oss-20b, then IBM granite-4.0-h-small, each over every test run on disk (cached answers are
 # skipped), then the summary, the agreement and the blind human-check sheet.
 # Waits until run_extras, run_long, run_top10, run_idk_others and run_two_docs have all ended;

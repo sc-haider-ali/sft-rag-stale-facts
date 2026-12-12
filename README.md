@@ -1,87 +1,94 @@
-# Fine-tuning vs. retrieval: does a model trust the new document or its old memory?
+# Fine-tuning vs. retrieval: what does a model lose when you teach it your facts?
 
-Research code for **PIEAS-QA**, a study of two ways to teach a language model
-facts about a university (fees, deadlines, admissions, hostel rules), using
-official information from the Pakistan Institute of Engineering and Applied
-Sciences (PIEAS).
+Code for a study of two ways to give a language model the facts of one organisation, here a
+university (PIEAS, Pakistan): **fine-tuning (LoRA)** and **retrieval-augmented generation (RAG)**,
+alone and together.
 
-> **Status (November 2026): work in progress.** This repository holds the first
-> version of the pipeline: data collection, training, retrieval, inference and
-> evaluation scripts. It has not been run end to end yet, and several scripts
-> are being rewritten before the main experiments. There are no results yet.
-> The dataset is not included (see [Data](#data)).
+> **Status (December 2026):** the experiments are finished and the paper is in preparation. It will
+> be linked here once it is published. The data is not public yet (see [Data](#data)).
 
-## The question
+## Questions
 
-There are two common ways to give a model new knowledge:
+1. **Accuracy.** Does fine-tuning beat RAG, or add to it?
+2. **Abstention.** Does a fine-tuned model still say "I don't know" when there is no answer?
+3. **Stale facts.** When a fee or date changes, does the model follow the new document or its old memory?
 
-- **Fine-tuning (SFT):** train the model (with LoRA) on question–answer pairs
-  until it remembers the facts. Like cramming for a closed-book exam.
-- **Retrieval-augmented generation (RAG):** leave the model as it is, search the
-  official documents for each question, and put the top 5 passages in the
-  prompt. Like an open-book exam.
+## Design
 
-We test both, and both together, in a 2×2 design on three open model families:
-
-| | No documents | Retrieved documents |
+| | No documents | Top 5 passages |
 |---|---|---|
-| **Base model** | C0: zero-shot | C1: RAG only |
-| **Fine-tuned** | C2: SFT only | C3: SFT + RAG |
-
-This gives two research questions:
-
-1. **Do SFT and RAG help each other or get in the way?** We test the
-   interaction question by question, and add an oracle condition (the correct
-   passage is given) to separate search failures from model failures.
-2. **The stale-fact problem.** A fee changes and the documents are updated, but
-   the fine-tuned model learned the old value. Which one does it believe? We
-   give the model a passage with the value changed and measure whether it
-   follows the document or its memory. A control separates "it trusts what it
-   memorised" from "it stopped reading documents in general".
-
-## Planned design
+| **Base model** | C0 | C1: RAG |
+| **Fine-tuned** | C2: FT | C3: FT + RAG |
 
 | Part | Choice |
 |---|---|
-| Models | Llama 3.1 8B Instruct, phi-4 (14.7B), Gemma 4 12B: three different families |
-| Fine-tuning | LoRA (r = 16, all linear layers), 3 epochs, 3 seeds |
-| Retrieval | `bge-small-en-v1.5` embeddings, top 5 passages |
-| Test set | Questions written and double-checked by people, locked before any training; includes unanswerable questions |
-| Scoring | An LLM judge from a model family that is not tested, checked against three human raters; exact match on numbers; abstention on unanswerable questions |
-| Statistics | Paired Wilcoxon and McNemar tests with Holm correction, repeated on all three seeds |
-| Pre-registration | Hypotheses and tests written down before any result is seen |
+| Models | Llama-3.1-8B-Instruct, phi-4 (14B), Gemma-4-12B-it |
+| Fine-tuning | LoRA (r = 16, alpha = 32), 5,567 training cards, 3 epochs, 3 seeds; 1 and 10 epochs with one seed |
+| Training cards | *Short*: the answer only. *Answer + evidence*: the answer plus the quoted source line |
+| Retrieval | `bge-small-en-v1.5`, 1,079 chunks from 374 documents, top 5 (top 10 as a check) |
+| Test set | 318 questions: 183 answerable, 126 with no answer on the site, 9 inappropriate or private |
+| Scoring | Two local LLM judges (gpt-oss-20b, Granite 4.0 H Small), mean score 0-100; 80 verdicts checked blind by a person |
+| Statistics | Paired bootstrap over questions, 95% intervals |
+| Stale facts | 141 changed facts: the new document alone, and the old and new documents side by side |
+
+## Main results
+
+Mean of the two judges, 0-100. Short cards: 3 seeds. Answer + evidence cards: 3 seeds for Llama,
+**1 seed** for phi-4 and Gemma.
+
+| | Llama | phi-4 | Gemma |
+|---|---|---|---|
+| *Answerable questions* | | | |
+| RAG | 37.2 | 41.7 | 33.2 |
+| FT + RAG, short cards | 38.3 | 38.5 | 37.2 |
+| FT + RAG, answer + evidence cards | **45.2** | 41.6 | **48.5** |
+| *Correctly saying "I don't know"* | | | |
+| RAG | **69.4** | **74.0** | **85.1** |
+| FT + RAG, short cards | 13.7 | 12.3 | 14.9 |
+| FT + RAG, answer + evidence cards | 9.7 | 9.7 | 16.7 |
+
+- Fine-tuning without RAG never significantly beat RAG.
+- With RAG, answer + evidence cards helped Llama and Gemma, but not phi-4.
+- Every fine-tuned model mostly stopped saying "I don't know", with both card types.
+- The two judges differ in strictness; the human check agreed more often with the stricter one (gpt-oss).
 
 ## Repository map
 
 | Folder | What it holds |
 |---|---|
-| [`shared/`](shared/) | Prompts used by every condition |
-| [`00_testset/`](00_testset/) | Google Apps Script that builds the form used to write test questions |
-| [`01_data_collection/`](01_data_collection/) | Crawling official pages, text extraction, training-pair generation, deduplication |
-| [`02_dataset/`](02_dataset/) | Dataset statistics script (the data itself is not public yet) |
-| [`03_experiments/`](03_experiments/) | One folder per condition ([`c0_zero_shot`](03_experiments/c0_zero_shot/), [`c1_rag_only`](03_experiments/c1_rag_only/), [`c2_sft_only`](03_experiments/c2_sft_only/), [`c3_sft_rag`](03_experiments/c3_sft_rag/)), base-model download, ablation sweeps |
-| [`04_evaluation/`](04_evaluation/) | Exact match, ROUGE, BERTScore, LLM judge, rater agreement, significance tests, hallucination rate |
-| [`05_analysis/`](05_analysis/) | Error analysis, case studies, plots |
+| [`shared/`](shared/) | Prompts, model settings and paths used everywhere |
+| [`00_testset/`](00_testset/) | The form used to collect test questions |
+| [`01_data_collection/`](01_data_collection/) | Crawl, text and table extraction, cleaning, training cards (short, answer + evidence, "I don't know") |
+| [`03_experiments/`](03_experiments/) | Search index, LoRA training, test runs, stale-fact tests, GPU queues |
+| [`04_evaluation/`](04_evaluation/) | Test-set builders, train/test leak audit, judges, retrieval-miss analysis |
+| [`05_analysis/`](05_analysis/) | Scores, bootstrap tests and figures from the result files |
+
+Each script explains its inputs, outputs and command at the top. `04_evaluation/judge/run_judge.py`
+is an earlier 1-5 judge; its scores are not reported.
 
 ## Setup
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env   # add HF_TOKEN, and a judge API key if you use one
+cp .env.example .env   # add HF_TOKEN (Llama 3.1 needs approved access)
 ```
 
-Request access to `meta-llama/Llama-3.1-8B-Instruct` on Hugging Face early;
-approval is not instant.
+Everything ran on one 48 GB GPU.
 
 ## Data
 
-The documents come from official PIEAS sources. Test questions are written by
-people and, if approved, phrased with help from an anonymous, consented student
-survey. No social media is scraped. The data will be released after the
-institute gives permission; until then it is not in this repository.
+- **Documents:** public pages and PDFs of the university website, crawled slowly. robots.txt was
+  followed with one exception: 103 notice PDFs in a disallowed folder, used with the project
+  supervisor's approval (see `ROBOTS_OVERRIDES` in `01_data_collection/config.py`).
+- **Test set A (101):** questions written by people for this study.
+- **Test set B (217):** questions people asked publicly on Reddit and Quora, found through web search.
+  Used only for testing, never for training. Posts, links and usernames are not released.
+- Reference answers were drafted with an AI model and checked by hand.
+
+The data will be released only with the institution's permission, so the scripts cannot be run end
+to end from this repository alone.
 
 ## Licence
 
-Code: Apache-2.0 ([`LICENSE`](LICENSE)). The dataset will have its own licence
-when it is released.
+Code: Apache-2.0 ([`LICENSE`](LICENSE)).

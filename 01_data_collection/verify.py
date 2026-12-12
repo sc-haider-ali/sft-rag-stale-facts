@@ -16,7 +16,7 @@ stays while at least one version passes):
     8. each version is self-contained and is answered by the answer (the three versions
        ask the same thing)
 
-GOLDEN RULE 3: prints counts only, never pairs.
+prints counts only, never pairs.
 
 Run:
   .venv/bin/python 01_data_collection/verify.py rules --tag pilot

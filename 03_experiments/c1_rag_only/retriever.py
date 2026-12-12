@@ -3,7 +3,7 @@
 
 Reads the index that build_index.py wrote (paths from shared/paths.py).
 
-Frozen choices (plan sections 8 and M4):
+Frozen choices:
   - bge query prefix: YES. bge-small-en-v1.5 is trained to match a short question to a
     longer passage with this instruction in front of the question. Decided 2026-12-04,
     once, before any test question was seen; goes into PREREG.md.

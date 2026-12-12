@@ -10,7 +10,7 @@ Prompt: plan handout H5, word for word (its SHA-256 is recorded in synth_info.js
 Source documents are exactly the ones in the search index (same cleaned docs, same table rows,
 OCR tables replaced by verified rows), so SFT and RAG learn from the same material.
 
-GOLDEN RULE 3: whoever writes or checks test questions does not read these pairs before the
+whoever writes or checks test questions does not read these pairs before the
 lock. This script prints counts only.
 
 Run in .venv-vllm (needs the GPU to itself):
@@ -74,8 +74,8 @@ At most 5 facts. Fewer is better than weak ones."""
 
 TABLE_LINE_OLD = "At most 5 facts. Fewer is better than weak ones."
 # Table variant v2 (2026-12-04). v1 said "one fact for every row"; the corpus-side coverage check
-# (plan R12) found only 60% of table numbers in a training pair, because a row with several
-# values (2024 score, 2024 position, 2025 score, ...) got one fact. The plan says: fix synthesis
+# found only 60% of table numbers in a training pair, because a row with several
+# values (2024 score, 2024 position, 2025 score, ...) got one fact. Decision: fix synthesis
 # for all tables and re-run. v2 asks for one fact per value.
 TABLE_LINE_NEW = ("Write one fact for every value in every row of the table: each number, amount, "
                   "date or score gets its own fact, each with all three questions. Name the "

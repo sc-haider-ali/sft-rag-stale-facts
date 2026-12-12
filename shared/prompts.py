@@ -1,6 +1,6 @@
-"""The only copy of the prompts the TESTED models see (plan H4; M1 step 3).
+"""The only copy of the prompts the TESTED models see.
 
-Frozen 2026-12-05 from MASTER_PLAN H4 as written. The same system prompt is used for
+Frozen 2026-12-05. The same system prompt is used for
 training (C2/C3 adapters), C0-C3 and the probe; only rule 2 changes with and without
 context. The context label is a neutral "Context:". Every run saves prompt_hash(), so a
 changed prompt cannot slip into a result unnoticed.

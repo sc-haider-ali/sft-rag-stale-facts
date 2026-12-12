@@ -39,7 +39,7 @@ TRAIN = P.PROCESSED_DIR / "train_preaudit.jsonl"
 OUT_CARDS = P.PROCESSED_DIR / "idk_cards.jsonl"
 OUT_TRAIN = P.PROCESSED_DIR / "train_idk.jsonl"
 TEST = ROOT / "04_evaluation" / "test_questions" / "test_set.jsonl"
-IDK_PROBE_QS = [  # docs/idk_probe/idk_probe.py: a separate check set, kept out of training
+IDK_PROBE_QS = [  # a separate check set, kept out of training
     "What is the Wi-Fi password in the PIEAS library?", "How many parking spaces are there on the PIEAS campus?",
     "What is the fee for the PIEAS MBA program in 2026?", "Who won the PIEAS inter-department cricket final in 2025?",
     "What is the PIEAS fee for a PhD in Marine Biology?", "How many trees are planted on the PIEAS campus?",

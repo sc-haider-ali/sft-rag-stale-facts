@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-crawl.py — module M3 of MASTER_PLAN.md: download official PIEAS pages and files.
+crawl.py: download official PIEAS pages and files.
 
 What it does
   - Crawls *.pieas.edu.pk from the seeds in config.py, breadth first,
@@ -8,7 +8,7 @@ What it does
   - Saves every page and file (HTML, PDF, Word, Excel, linked JPG/PNG notices)
     under 02_dataset/raw/files/, named by its SHA-256, and logs URL, date,
     hash, depth and parent page in 02_dataset/raw/manifest.jsonl.
-  - Name lists never enter the library (MASTER_PLAN section 10):
+  - Name lists never enter the library:
       1. before download, narrow URL patterns (config.NAME_LIST_URL_PATTERNS);
          the closing-merit page is always kept;
       2. after download, a content check (CNICs, "S/O"/"D/O", roll-number
@@ -194,7 +194,7 @@ def file_ext(kind: str, content_type: str) -> str:
 
 
 # =============================================================================
-# Name-list content check (M3 step 3)
+# Name-list content check
 # =============================================================================
 CNIC_RE = re.compile(r"\b\d{5}-\d{7}-\d\b")
 PARENT_RE = re.compile(r"\b(s/o|d/o|w/o|son of|daughter of|father'?s?\s+name)\b", re.I)
@@ -607,7 +607,7 @@ class Crawler:
 
 
 # =============================================================================
-# Audit (M3 step 6) — counted from the logs, never typed
+# Audit — counted from the logs, never typed
 # =============================================================================
 def write_audit(raw_dir: Path, audit_path: Path, queue_left: int | None = None) -> None:
     recs = list(read_jsonl(raw_dir / "manifest.jsonl"))

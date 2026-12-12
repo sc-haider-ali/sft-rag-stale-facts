@@ -1,4 +1,4 @@
-"""Answer every test question with one tested model in the four conditions (M9).
+"""Answer every test question with one tested model in the four conditions.
 
   C0  base model, no context          (what the model knows on its own)
   C1  base model + top-5 passages     (RAG only)

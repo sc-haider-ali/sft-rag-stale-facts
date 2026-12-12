@@ -1,4 +1,4 @@
-"""Make the "full-sentence answer" training file for one Llama check run (seed 1).
+"""Make the "answer + evidence" training file for one Llama check run (seed 1).
 
 Why: standard training cards have very short answers (median 2 words), while test reference
 answers are full paragraphs. This check answers the question "was SFT handicapped by its short

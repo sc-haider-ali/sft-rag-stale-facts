@@ -5,12 +5,12 @@ Input : 02_dataset/cleaned/docs.jsonl   (clean.py; official text and Wikipedia o
         02_dataset/tables/rows.jsonl    (read_tables.py; rows two readers agreed on)
 Output: shared.paths.INDEX_FAISS, INDEX_META, INDEX_INFO
 
-Rules (plan M4 and section 8):
+Rules:
   - Chunks of at most CHUNK_TOKENS bge tokens, overlap CHUNK_OVERLAP, cut at line breaks;
     a single line longer than a chunk is cut by tokens. Each chunk starts with
     "[<document title> | <year>]" so a passage carries its source.
   - Scanned documents: their OCR'd markdown tables are left out of the text, because the
-    agreed table rows replace them (plan M4 step 2). Digital PDFs and web pages keep their
+    agreed table rows replace them. Digital PDFs and web pages keep their
     text; their table rows are added as extra chunks.
   - Table rows are grouped per table, one row per line, up to CHUNK_TOKENS.
   - Never AI-rewritten text. (Scan rows are Qwen's transcription, kept only where it agrees

@@ -1,6 +1,6 @@
 #!/bin/bash
 # "I don't know" cards for phi-4 and Gemma (seed 1), ONLY if the Llama run passes this rule,
-# fixed on 2026-12-09 before the Llama + IDK result existed (docs/deviations.md, entry 23):
+# fixed on 2026-12-09 before the Llama + IDK result existed:
 #   averaged over C2 and C3 (judge, seed 1), Llama + IDK cards must
 #     (a) decline at least 50% of the no-answer questions (judge score 5), and
 #     (b) lose at most 5 points of "right" (judge >= 4) on answerable questions vs standard SFT.

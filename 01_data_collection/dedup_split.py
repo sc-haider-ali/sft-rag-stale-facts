@@ -4,7 +4,7 @@ Input : 02_dataset/synth/<tag>/verified.jsonl   (verify.py)
 Output: 02_dataset/processed/train_preaudit.jsonl, val_preaudit.jsonl, dedup_log.json
         ("preaudit": leak_audit.py runs after the test-set lock and writes the final files)
 
-Rules (plan M7 step 4):
+Rules:
   - A question that names a source FILE is dropped (that version only), e.g. "proclaim 165":
     PDF file names became document titles and Qwen copied them into questions; no student
     asks that way (added 2026-12-05 after the Llama pilot; 28 versions).

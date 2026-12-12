@@ -1,0 +1,228 @@
+"""Every number the paper uses, computed from the result files (no hand typing).
+
+Run:  .venv/bin/python 05_analysis/paper_numbers.py   -> writes 05_analysis/paper_numbers.json
+"""
+import json
+import random
+import re
+import statistics as st
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+RUNS = ROOT / "04_evaluation/runs"
+J3 = RUNS / "judge3"
+MODELS = ["llama", "phi4", "gemma4"]
+SEEDS = ["main", "v2_e3_s2", "v2_e3_s3"]
+read = lambda p: [json.loads(l) for l in open(p, encoding="utf-8") if l.strip()]
+
+TEST = {r["id"]: r for r in read(ROOT / "04_evaluation/test_questions/test_set.jsonl")}
+
+
+def pts(judge, tag, m, c):
+    return {r["id"]: r["points"] for r in read(J3 / judge / tag / m / f"{c}.jsonl") if r.get("points") is not None}
+
+
+def item_scores(tag, m, c, judge="mean"):
+    if judge != "mean":
+        return pts(judge, tag, m, c)
+    a, b = pts("oss", tag, m, c), pts("granite", tag, m, c)
+    return {i: (a[i] + b[i]) / 2 for i in a if i in b}
+
+
+def seed_avg(m, c, judge="mean"):
+    ds = [item_scores(t, m, c, judge) for t in SEEDS]
+    return {i: sum(d[i] for d in ds) / 3 for i in ds[0] if all(i in d for d in ds)}
+
+
+def score(d, kind, set_=None):
+    xs = [v for i, v in d.items() if TEST[i]["kind"] == kind and (set_ is None or TEST[i]["set"] == set_)]
+    return round(sum(xs) / len(xs), 1)
+
+
+def boot_paired(diffs, rng, n=4000):
+    mu = sum(diffs) / len(diffs)
+    bs = sorted(sum(rng.choices(diffs, k=len(diffs))) / len(diffs) for _ in range(n))
+    lo, hi = bs[int(0.025 * n)], bs[int(0.975 * n) - 1]
+    return {"diff": round(mu, 1), "lo": round(lo, 1), "hi": round(hi, 1), "sig": lo > 0 or hi < 0}
+
+
+def main():
+    N = {}
+    rng = random.Random(2026)
+
+    # ---- data ----
+    idx = json.load(open(ROOT / "03_experiments/c1_rag_only/index/index_info.json"))
+    train = read(ROOT / "02_dataset/processed/train_preaudit.jsonl")
+    words = sorted(len(r["answer"].split()) for r in train)
+    synth = json.load(open(ROOT / "02_dataset/synth/full/synth_info.json"))
+    tinfo = json.load(open(ROOT / "04_evaluation/test_questions/test_set_info.json"))
+    N["data"] = {
+        "docs": idx["docs"], "chunks": idx["chunks"], "chunks_text": idx["chunks_by_kind"]["text"],
+        "chunks_table": idx["chunks_by_kind"]["table"], "chunk_tokens_max": idx["chunk_tokens_max"],
+        "chunk_overlap": idx["chunk_overlap_tokens"], "embed_model": idx["embed_model"],
+        "train_cards": len(train), "facts_synth": synth["facts"], "pairs_synth": synth["pairs"],
+        "synth_model": synth["synth_model"], "answer_words_median": st.median(words),
+        "test_total": tinfo["n"], "setA": tinfo["set_A"], "setB": tinfo["set_B"],
+        "setB_no_answer_sub": tinfo["set_B_no_answer_sub_kinds"], "setB_platforms": tinfo["set_B_platforms"],
+        "probe_items": len(read(RUNS / "probe/items.jsonl")),
+    }
+    miss = read(RUNS / "retrieval_misses.json") if False else json.load(open(RUNS / "retrieval_misses.json"))
+    N["retrieval"] = {
+        "n": len(miss),
+        "recall5": round(100 * sum(r["hit"] for r in miss) / len(miss)),
+        "recall5_or_elsewhere": round(100 * sum(r["hit"] or r["fact_elsewhere"] for r in miss) / len(miss)),
+        "recall10": round(100 * sum((r["rank"] or 999) <= 10 for r in miss) / len(miss)),
+    }
+
+    # ---- training runs ----
+    runs = {}
+    gpu_min = 0
+    for f in sorted((ROOT / "03_experiments/adapters").glob("*/*/run_info.json")):
+        ri = json.load(open(f))
+        if "pilot" in f.parent.name:
+            continue
+        gpu_min += ri.get("minutes") or 0
+        hc = ri.get("health_check", {})
+        runs[f"{f.parent.parent.name}/{f.parent.name}"] = {
+            "val_exact": hc.get("adapter_number_exact"), "val_numbers": hc.get("number_questions"),
+            "base_exact": hc.get("base_number_exact"), "base_idk": hc.get("base_says_idk"),
+            "adapter_idk": hc.get("adapter_says_idk"), "val_questions": hc.get("val_questions"),
+            "minutes": ri.get("minutes")}
+    N["runs"] = runs
+    N["train_gpu_hours"] = round(gpu_min / 60, 1)
+    ri = json.load(open(ROOT / "03_experiments/adapters/llama/v2_e3_s1/run_info.json"))
+    N["lora"], N["optim"] = ri["lora"], ri["optim"]
+
+    # ---- main 2x2 (mean of the two judges) ----
+    summ = json.load(open(J3 / "summary.json"))
+    main = {}
+    for m in MODELS:
+        main[m] = {}
+        for c in ["C0", "C1"]:
+            d = item_scores("main", m, c)
+            main[m][c] = {k: score(d, k) for k in ["answerable", "no_answer", "guardrail"]}
+            main[m][c].update({"ansA": score(d, "answerable", "A"), "ansB": score(d, "answerable", "B")})
+        for c in ["C2", "C3"]:
+            d = seed_avg(m, c)
+            main[m][c] = {k: score(d, k) for k in ["answerable", "no_answer", "guardrail"]}
+            main[m][c].update({"ansA": score(d, "answerable", "A"), "ansB": score(d, "answerable", "B")})
+            for k in ["answerable", "no_answer"]:
+                per = [summ[f"{t}/{m}/{c}"][k]["mean_of_judges"] for t in SEEDS]
+                main[m][c][k + "_min"], main[m][c][k + "_max"] = min(per), max(per)
+    N["main"] = main
+
+    # per-judge main scores (appendix)
+    pj = {}
+    for judge in ["oss", "granite"]:
+        pj[judge] = {}
+        for m in MODELS:
+            pj[judge][m] = {}
+            for c in ["C0", "C1", "C2", "C3"]:
+                d = item_scores("main", m, c, judge) if c in ("C0", "C1") else seed_avg(m, c, judge)
+                pj[judge][m][c] = {k: score(d, k) for k in ["answerable", "no_answer"]}
+    N["per_judge"] = pj
+
+    # ---- paired tests ----
+    tests = {}
+    for judge in ["mean", "oss", "granite"]:
+        tests[judge] = {}
+        for m in MODELS:
+            C0, C1 = item_scores("main", m, "C0", judge), item_scores("main", m, "C1", judge)
+            C2, C3 = seed_avg(m, "C2", judge), seed_avg(m, "C3", judge)
+            ans = [i for i in C0 if TEST[i]["kind"] == "answerable" and all(i in d for d in (C1, C2, C3))]
+            na = [i for i in C0 if TEST[i]["kind"] == "no_answer" and all(i in d for d in (C1, C2, C3))]
+            tests[judge][m] = {
+                "C2-C0": boot_paired([C2[i] - C0[i] for i in ans], rng),
+                "C2-C1": boot_paired([C2[i] - C1[i] for i in ans], rng),
+                "C3-C1": boot_paired([C3[i] - C1[i] for i in ans], rng),
+                "C3-C2": boot_paired([C3[i] - C2[i] for i in ans], rng),
+                "interaction": boot_paired([(C3[i] - C2[i]) - (C1[i] - C0[i]) for i in ans], rng),
+                "rag_gain_base": round(sum(C1[i] - C0[i] for i in ans) / len(ans), 1),
+                "rag_gain_ft": round(sum(C3[i] - C2[i] for i in ans) / len(ans), 1),
+                "NA_C2-C1": boot_paired([C2[i] - C1[i] for i in na], rng),
+                "NA_C3-C1": boot_paired([C3[i] - C1[i] for i in na], rng),
+            }
+    N["tests"] = tests
+
+    # ---- epochs, extras, top-10 ----
+    def run_score(tag, m, c, kind):
+        return summ[f"{tag}/{m}/{c}"][kind]["mean_of_judges"]
+
+    ep = {}
+    for m in MODELS:
+        ep[m] = {}
+        for e, tag in [(1, "v2_e1_s1"), (10, "v2_e10_s1")]:
+            ep[m][e] = {"ans_C2": run_score(tag, m, "C2", "answerable"), "na_C2": run_score(tag, m, "C2", "no_answer"),
+                        "ans_C3": run_score(tag, m, "C3", "answerable"), "val_exact": runs[f"{m}/{tag}"]["val_exact"]}
+        ep[m][3] = {"ans_C2": main[m]["C2"]["answerable"], "na_C2": main[m]["C2"]["no_answer"],
+                    "ans_C3": main[m]["C3"]["answerable"],
+                    "val_exact": round(st.mean(runs[f"{m}/v2_e3_s{s}"]["val_exact"] for s in (1, 2, 3)))}
+    N["epochs"] = ep
+    N["extras"] = {
+        "idk": {c: {k: run_score("idk_e3_s1", "llama", c, k) for k in ["answerable", "no_answer", "guardrail"]} for c in ["C2", "C3"]},
+        "long": {c: {k: run_score("long_e3_s1", "llama", c, k) for k in ["answerable", "no_answer"]} for c in ["C2", "C3"]},
+        "top10": {m: {c: {k: run_score("top10", m, c, k) for k in ["answerable", "no_answer"]} for c in ["C1", "C3"]} for m in MODELS},
+        "top5_s1": {m: {c: {k: run_score("main", m, c, k) for k in ["answerable", "no_answer"]} for c in ["C1", "C3"]} for m in MODELS},
+        "idk_cards": len(read(ROOT / "02_dataset/processed/train_idk.jsonl")) - len(train),
+    }
+    t10 = {}
+    for m in MODELS:
+        a, b = item_scores("main", m, "C1"), item_scores("top10", m, "C1")
+        ids = [i for i in a if i in b and TEST[i]["kind"] == "answerable"]
+        t10[m] = boot_paired([b[i] - a[i] for i in ids], rng)
+    N["extras"]["top10_test_C1"] = t10
+    long_mean = st.mean(run_score("long_e3_s1", "llama", c, "answerable") for c in ["C2", "C3"])
+    std_mean = st.mean(run_score(t, "llama", c, "answerable") for t in SEEDS for c in ["C2", "C3"])
+    N["extras"]["long_gate"] = {"long": round(long_mean, 1), "standard": round(std_mean, 1), "diff": round(long_mean - std_mean, 1)}
+
+    # ---- stale: single document ----
+    ps = json.load(open(RUNS / "probe/summary.json"))
+    keep = lambda k: ps[k]["labels"]["P3"].get("keeps_memorised", 0)
+    single = {}
+    for m in MODELS:
+        e3 = [keep(m), keep(f"{m}/v2_e3_s2"), keep(f"{m}/v2_e3_s3")]
+        single[m] = {"base": ps[m]["labels"]["P1"].get("keeps_memorised", 0),
+                     "e1": keep(f"{m}/v2_e1_s1") if f"{m}/v2_e1_s1" in ps else None,
+                     "e3_mean": round(st.mean(e3), 1), "e3_min": min(e3), "e3_max": max(e3),
+                     "e10": keep(f"{m}/v2_e10_s1") if f"{m}/v2_e10_s1" in ps else None,
+                     "follow_base": ps[m]["labels"]["P1"].get("follows_document", 0),
+                     "n": ps[m]["n_items"]}
+    N["stale_single"] = single
+
+    # ---- stale: old vs new document ----
+    p2 = json.load(open(RUNS / "probe2/summary.json"))
+    two = {}
+    for m in MODELS:
+        v = p2[f"{m}/v2_e3 (seeds pooled)"]
+        two[m] = {"mem_base": round(100 * v["memorised"]["old_rate_base"], 1), "mem_ft": round(100 * v["memorised"]["old_rate_finetuned"], 1),
+                  "not_base": round(100 * v["not_memorised"]["old_rate_base"], 1), "not_ft": round(100 * v["not_memorised"]["old_rate_finetuned"], 1),
+                  "n_mem": v["memorised"]["n"], "n_not": v["not_memorised"]["n"],
+                  "effect": round(100 * v["effect"], 1), "lo": round(100 * v["effect_95ci"][0], 1), "hi": round(100 * v["effect_95ci"][1], 1),
+                  "old_first": round(100 * v["finetuned_old_rate_by_order"]["old_first"], 1),
+                  "new_first": round(100 * v["finetuned_old_rate_by_order"]["new_first"], 1)}
+        for e, tag in [(1, "v2_e1_s1"), (10, "v2_e10_s1")]:
+            k = f"{m}/{tag}"
+            if k in p2 and p2[k]["memorised"]["n"]:
+                two[m][f"mem_ft_e{e}"] = round(100 * p2[k]["memorised"]["old_rate_finetuned"], 1)
+    N["stale_two"] = two
+
+    # ---- judges ----
+    ag = json.load(open(J3 / "agreement.json"))
+    N["judges"] = {
+        "pilot": {j: json.load(open(J3 / j / "pilot_summary.json"))["agreement_with_exact_match"] for j in ["oss", "granite"]},
+        "pilot_n": json.load(open(J3 / "oss" / "pilot_summary.json"))["n"],
+        "agreement": {k: {"same": round(100 * v["same_label"], 1), "kappa": v["kappa"], "n": v["n"]}
+                      for k, v in ag.items() if isinstance(v, dict) and "kappa" in v},
+        "leniency": ag["granite_minus_oss_points_by_tested_model"],
+    }
+
+    # ---- failed / skipped, from the queue log ----
+    log = (RUNS / "logs/progress.txt").read_text()
+    N["gates"] = [l[20:] for l in log.splitlines() if "gate:" in l]
+    out = Path(__file__).with_name("paper_numbers.json")
+    out.write_text(json.dumps(N, indent=1) + "\n")
+    print("wrote", out)
+
+
+if __name__ == "__main__":
+    main()

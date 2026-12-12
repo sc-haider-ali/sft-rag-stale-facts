@@ -10,7 +10,7 @@
  *   6. Open "Execution log": it prints the edit link and the link to send helpers.
  *
  * Running it again makes a second, separate form. Delete extra copies in Drive.
- * Matches docs/test_set_form_mockup.pdf and MASTER_PLAN.md section 11.
+ * The form used to collect test questions.
  */
 
 var TOPICS = [
@@ -54,7 +54,7 @@ var DESCRIPTION = [
   'Your work saves automatically while you are signed in to Google, so you can stop and come back later. Press Submit ONCE at the end. You can still edit afterwards with the link in your confirmation email.',
   '',
   'Rules:',
-  '1. No AI. No ChatGPT, Gemini, Claude, or "Help me write". Not even for grammar.',
+  '1. No AI. No AI chatbot or "Help me write". Not even for grammar.',
   '2. One fact per question, in your own words. Don\'t copy the website\'s sentence into the question.',
   '3. Name the programme and the year in the question (e.g. "BS CIS, Fall 2026").',
   '4. Paste the link, and copy-paste the line from the page that has the answer.',

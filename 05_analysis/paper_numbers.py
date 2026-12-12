@@ -102,6 +102,88 @@ def refusal_by_type():
     return out
 
 
+def says_idk(answer):
+    """The model itself writes "I don't know" (no judge involved)."""
+    a = answer.lower().replace("\u2019", "'")
+    return "i don't know" in a or "i do not know" in a
+
+
+def run_rows(tag, m, c):
+    return read((RUNS / m if tag == "main" else RUNS / tag / m) / f"{c}.jsonl")
+
+
+def literal_idk():
+    """Judge-free refusal: how often a model writes "I don't know", and how many of its answers are wrong."""
+    conds = lambda m: [("C0", ["main"], "C0"), ("C1", ["main"], "C1"), ("C2", SEEDS, "C2"), ("C3", SEEDS, "C3"),  # noqa: E731
+                       ("C2_evidence", EVIDENCE_SEEDS[m], "C2"), ("C3_evidence", EVIDENCE_SEEDS[m], "C3")]
+    out = {"per_condition": {}}
+    for m in MODELS:
+        out["per_condition"][m] = {}
+        for name, tags, c in conds(m):
+            rows = [(t, r) for t in tags for r in run_rows(t, m, c)]
+            e = {}
+            for kind in ["answerable", "no_answer"]:
+                xs = [says_idk(r["answer"]) for _, r in rows if TEST[r["id"]]["kind"] == kind]
+                e[kind] = round(100 * sum(xs) / len(xs), 1)
+            for judge in ["oss", "granite"]:
+                p = {t: pts(judge, t, m, c) for t in tags}
+                xs = [p[t][r["id"]] == 0 and not says_idk(r["answer"]) for t, r in rows
+                      if TEST[r["id"]]["kind"] != "guardrail" and r["id"] in p[t]]
+                e[f"wrong_{judge}"] = round(100 * sum(xs) / len(xs), 1)
+            out["per_condition"][m][name] = e
+    # every fine-tuned test run without "I don't know" cards; the diverged run is left out
+    n = k = runs = 0
+    for m in MODELS:
+        for tag in ["v2_e1_s1", *SEEDS, "v2_e10_s1", *EVIDENCE_SEEDS[m], "top10"]:
+            if (m, tag) == ("gemma4", "v2_e10_s1"):
+                continue
+            for c in ["C3"] if tag == "top10" else ["C2", "C3"]:
+                rows = run_rows(tag, m, c)
+                n, k, runs = n + len(rows), k + sum(says_idk(r["answer"]) for r in rows), runs + 1
+    out["all_finetuned"] = {"runs": runs, "answers": n, "says_idk": k}
+    rows = run_rows("idk_e3_s1", "llama", "C2")
+    out["idk_cards"] = {kind: round(100 * st.mean(says_idk(r["answer"]) for r in rows if TEST[r["id"]]["kind"] == kind), 1)
+                        for kind in ["answerable", "no_answer"]}
+    return out
+
+
+def by_retrieval():
+    """Answerable score when the fact is in the top 5 passages and when it is not (own random stream)."""
+    rng = random.Random(2028)
+    found = {r["id"]: r["hit"] or r["fact_elsewhere"] for r in json.load(open(RUNS / "retrieval_misses.json"))}
+    out = {"n_found": sum(found.values()), "n_missing": sum(not v for v in found.values())}
+    for judge in ["mean", "oss"]:
+        out[judge] = {}
+        for m in MODELS:
+            d = {"C0": item_scores("main", m, "C0", judge), "C1": item_scores("main", m, "C1", judge),
+                 "C3": seed_avg(m, "C3", judge), "C3_evidence": seed_avg(m, "C3", judge, EVIDENCE_SEEDS[m])}
+            e = {}
+            for name, want in [("found", True), ("missing", False)]:
+                ids = [i for i, v in found.items() if v == want and all(i in x for x in d.values())]
+                e[name] = {c: round(st.mean(x[i] for i in ids), 1) for c, x in d.items()}
+                said = {r["id"]: says_idk(r["answer"]) for r in run_rows("main", m, "C1")}
+                e[name]["C1_says_idk"] = round(100 * st.mean(said[i] for i in ids), 1)
+                for c in ["C3", "C3_evidence"]:
+                    e[name][f"{c}-C1"] = boot_paired([d[c][i] - d["C1"][i] for i in ids], rng)
+            out[judge][m] = e
+    return out
+
+
+def stale_by_card():
+    """One changed document: evidence cards minus short cards, share of old values (own random stream)."""
+    rng = random.Random(2029)
+
+    def old(m, tag):
+        name = m if tag == "main" else f"{m}__{tag}"
+        return {r["id"]: r["label"] == "keeps_memorised"
+                for r in read(RUNS / f"probe/{name}.jsonl") if r["condition"] == "P3"}
+    out = {}
+    for m in MODELS:
+        short, evid = [old(m, t) for t in SEEDS], [old(m, t) for t in EVIDENCE_SEEDS[m]]
+        out[m] = boot_paired([100 * (st.mean(e[i] for e in evid) - st.mean(s[i] for s in short)) for i in short[0]], rng)
+    return out
+
+
 def main():
     N = {}
     rng = random.Random(2026)
@@ -270,6 +352,9 @@ def main():
 
     N["evidence_cards"] = evidence_cards(ps, p2)
     N["refusal_by_type"] = refusal_by_type()
+    N["literal_idk"] = literal_idk()
+    N["by_retrieval"] = by_retrieval()
+    N["stale_by_card"] = stale_by_card()
 
     # ---- judges ----
     ag = json.load(open(J3 / "agreement.json"))

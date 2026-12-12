@@ -1,7 +1,7 @@
 # Fine-tuning vs. retrieval: what does a model lose when you teach it your facts?
 
 Code for a study of two ways to give a language model the facts of one organisation, here a
-university (PIEAS, Pakistan): **fine-tuning (LoRA)** and **retrieval-augmented generation (RAG)**,
+university (PIEAS): **fine-tuning (LoRA)** and **retrieval-augmented generation (RAG)**,
 alone and together.
 
 > **Status (December 2026):** the experiments are finished and the paper is in preparation. It will
@@ -91,7 +91,7 @@ Everything ran on one 48 GB GPU.
   followed with one exception: 103 notice PDFs in a disallowed folder, used with the project
   supervisor's approval (see `ROBOTS_OVERRIDES` in `01_data_collection/config.py`).
 - **Test set A (101):** questions written by people for this study.
-- **Test set B (217):** questions people asked publicly on Reddit and Quora, found through web search.
+- **Test set B (217):** questions people asked publicly on online forums, found through web search.
   Used only for testing, never for training. Posts, links and usernames are not released.
 - Reference answers were drafted with an AI model and checked by hand.
 

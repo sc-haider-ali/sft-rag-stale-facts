@@ -87,7 +87,7 @@
 
    END OF TERMS AND CONDITIONS
 
-   Copyright 2026 [Your Name] and [Teammate Name], PIEAS
+   Copyright 2026 The authors of this repository
 
    Licensed under the Apache License, Version 2.0 (the "License");
    you may not use this file except in compliance with the License.
@@ -102,12 +102,8 @@
    limitations under the License.
 
    ---------------------------------------------------------------------
-   NOTE: this license covers the CODE in this repository (data pipeline,
-   evaluation scripts, analysis/plotting code) only. It does NOT cover:
-     - The fine-tuned model weights (C2/C3 LoRA adapters), which are a
-       derivative of Meta's Llama 3.1 and are bound by the Llama 3.1
-       Community License, not Apache 2.0 — see MODEL_CARD.md.
-     - The synthetic dataset in 02_dataset/processed/, which you may
-       want to license separately (e.g. CC-BY-4.0 is common for research
-       datasets) — see DATA_CARD.md.
+   NOTE: this licence covers the CODE in this repository only. The dataset and
+   the fine-tuned adapters are not included. Adapters trained with this code
+   stay under the licence of their base model (for example, the Llama 3.1
+   Community License).
    ---------------------------------------------------------------------

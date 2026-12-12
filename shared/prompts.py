@@ -5,10 +5,8 @@ training (C2/C3 adapters), C0-C3 and the probe; only rule 2 changes with and wit
 context. The context label is a neutral "Context:". Every run saves prompt_hash(), so a
 changed prompt cannot slip into a result unnoticed.
 
-Not here yet: the synthesis prompt (H5) lives in 01_data_collection/synthesize.py; the judge
-prompt (H7) comes with the evaluation tools (M8).
-(The old SYSTEM_PROMPT / format_rag_prompt / format_direct_prompt were replaced; only the old
-c0-c3 inference scripts used them, and the plan archives those.)
+The prompt that writes the training cards is in 01_data_collection/synthesize.py; the judge
+prompts are in 04_evaluation/judge/.
 """
 from __future__ import annotations
 

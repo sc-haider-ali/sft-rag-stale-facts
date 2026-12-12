@@ -1,10 +1,10 @@
-"""M7 step 5, corpus side (test-blind): how many table numbers made it into a training pair?
+"""How many table numbers made it into a training pair?
 
 For every number in 02_dataset/tables/rows.jsonl (ignoring one-digit numbers, which are
 mostly serial numbers; "07" is the number 7), count it covered if some accepted pair from the
 same document has it. Coverage counts facts, not pairs: one surviving version is enough.
 "Has it" is reported two ways: in the ANSWER (strict), and in the pair's question or answer
-(the plan's wording, "appear in at least one accepted pair": a batch name such as "MS 2021-23"
+("appear in at least one accepted pair": a batch name such as "MS 2021-23"
 or a course code is learned through the question, while its date is the answer). The strict
 count was the first one computed (0.755 on value cells, 2026-12-04); the pair count was added
 after seeing it, so both are always reported.
@@ -12,8 +12,7 @@ Two counts are reported: all numbers, and numbers in VALUE cells only (every col
 first, label column: "G-10" in a route name or "Sessional Exam 1" is a name, not a fact).
 Target: about 90%, judged on value cells (decided 2026-12-04, reported with both
 numbers). If it is lower, fix synthesis for ALL tables and re-run.
-Never change the training set because of the test-side number (that is leak_audit.py's job,
-after the lock).
+The training set was never changed because of the test questions.
 
 Run: .venv/bin/python 01_data_collection/coverage_report.py [--tag full]
 """

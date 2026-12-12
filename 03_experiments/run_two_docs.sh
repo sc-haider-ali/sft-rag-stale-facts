@@ -4,7 +4,7 @@
 # side (both orders); base model once per model. Answers only, no training.
 # Waits until run_extras.sh, run_long.sh, run_top10.sh and run_idk_others.sh have all ended.
 # run_epochs_others.sh waits for this one and calls it again at its end for the new adapters.
-# Start detached:  tmux new -d -s pieas-twodocs 'bash 03_experiments/run_two_docs.sh; exec bash'
+# Start detached:  tmux new -d -s twodocs 'bash 03_experiments/run_two_docs.sh; exec bash'
 cd "$(dirname "$0")/.." || exit 1
 source 03_experiments/queue_lib.sh
 

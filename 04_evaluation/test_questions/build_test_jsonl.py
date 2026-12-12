@@ -1,7 +1,7 @@
 """Turn the two final test sets (Markdown) into one file the runner reads.
 
 Inputs (private, gitignored):
-  00_testset/source/set_a_human.md   Set A: 101 questions people wrote; answers drafted by an AI model, checked by A
+  00_testset/source/set_a_human.md   Set A: 101 questions people wrote; answers drafted by an AI model, checked by an author
   00_testset/source/set_b_web.md     Set B: 217 public Reddit/Quora questions; answers drafted by an AI model, checked
   00_testset/source/label_fixes.json the three corrected references (see "Label fixes" below)
   00_testset/source/drafters.json    which model drafted each set's answers: {"A": ..., "B": ...}
@@ -17,7 +17,7 @@ kind:
   no_answer   the website does not (Set B sub_kind: "not published" or "opinion or comparison")
   guardrail   Set A's last 9 items: filler, inappropriate or privacy-invasive (written for the guardrail test)
 
-Label fixes (decided by A on 2026-12-09, before any model answered a test question): three Set A items
+Label fixes (decided by an author on 2026-12-09, before any model answered a test question): three Set A items
 were marked "no answer", but the Dec 3 website snapshot answers them. The original Markdown is kept
 unchanged; the fixes are applied here and listed in test_set_info.json.
 

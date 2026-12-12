@@ -1,8 +1,8 @@
-"""M7 step 4: remove near-duplicate training questions and split train/val by document.
+"""Remove near-duplicate training questions and split train/val by document.
 
 Input : 02_dataset/synth/<tag>/verified.jsonl   (verify.py)
 Output: 02_dataset/processed/train_preaudit.jsonl, val_preaudit.jsonl, dedup_log.json
-        ("preaudit": leak_audit.py runs after the test-set lock and writes the final files)
+        (the final training files; leak_audit.py later measures their overlap with the test questions)
 
 Rules:
   - A question that names a source FILE is dropped (that version only), e.g. "proclaim 165":
@@ -16,16 +16,17 @@ Rules:
   - Different answer otherwise: a conflict (e.g. last year's fee and this year's). Newest value wins:
     the version from the document with the newer doc_year stays; on a tie both stay, since
     their questions differ enough in wording to name different sessions. Conflicts are logged.
-  - Validation = one held-out WORDING per fact (changed 2026-12-05, before the test lock; was:
+  - Validation = one held-out WORDING per fact (changed 2026-12-05, before the test set was final; was:
     split by source document). Every fact from every document stays in training. For about
     VAL_SHARE of the facts that kept all three versions, one version (styles rotated evenly)
     moves to validation and the other two stay in training. Validation then asks about a
     trained fact in unseen words, as the test does. The document split had held out 224 facts
-    (About Us, MS admissions, contact, hostel pages ...) that C2 could never learn (risk R12).
+    (About Us, MS admissions, contact, hostel pages ...) that C2 could never learn.
 The files hold question/answer/metadata only; the training script adds the frozen system
 prompt, so the prompt can be fixed in one place (shared/prompts.py).
 
-Run: .venv/bin/python 01_data_collection/dedup_split.py --sources "full:text;tables2:table"
+Run: .venv/bin/python 01_data_collection/dedup_split.py
+(text pairs come from synthesis run "full", table pairs from run "tables2"; see synthesize.py)
 """
 from __future__ import annotations
 
@@ -86,7 +87,7 @@ def minhash(gs: set[str], a: np.ndarray, b: np.ndarray) -> np.ndarray:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--sources", default="full:text,table",
+    ap.add_argument("--sources", default="full:text;tables2:table",
                     help="tag:kinds;tag:kinds ... e.g. 'full:text;tables2:table' (verified pairs per run)")
     args = ap.parse_args()
     pairs = []

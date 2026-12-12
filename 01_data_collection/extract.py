@@ -1,4 +1,4 @@
-"""M3 step 5: turn every file in the crawl library into text and tables.
+"""Turn every file in the crawl library into text and tables.
 
 Input : 02_dataset/raw/manifest.jsonl and the files it points to (written by crawl.py)
 Output: 02_dataset/extracted/

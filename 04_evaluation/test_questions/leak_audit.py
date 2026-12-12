@@ -2,7 +2,7 @@
 
 REPORT ONLY. The three adapters were trained (Dec 5-6) on train_preaudit.jsonl before the test sets
 were final, so removing training cards now would mean retraining every model. This script measures
-the overlap so the paper can state it; A decides what to do if near-copies are found.
+the overlap so the paper can state it; an author decides what to do if near-copies are found.
 
 For each test question: the most similar training question, by
   - cosine similarity of bge-small-en-v1.5 embeddings (the retriever's embedder), and

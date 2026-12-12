@@ -1,10 +1,13 @@
 #!/bin/bash
-# answer + evidence for phi-4 and Gemma (seed 1), ONLY if the Llama run passes this rule, fixed
+# Answer + evidence cards for phi-4 and Gemma (seed 1), ONLY if the Llama run passes this rule, fixed
 # on 2026-12-09 ~08:00 PC time before the Llama answer + evidence result existed:
 #   answerable score (judge3: mean of the two judges, or gpt-oss alone if the second is missing),
 #   averaged over C2 and C3: Llama long_e3_s1 >= Llama standard (mean of seeds 1-3) + 5 points.
+# Outcome: on 2026-12-10 the Granite judge had not started, so the rule used gpt-oss alone and FAILED
+#   (+3.1 points); this queue trained nothing. After Granite was fixed the same day, the rule's main
+#   metric (mean of both judges) gave +6.0, a pass. The runs were then done by run_overnight_long.sh.
 # Runs last: waits until every other queue (including run_epochs_others.sh) has ended.
-# Start detached:  tmux new -d -s pieas-longothers 'bash 03_experiments/run_long_others.sh; exec bash'
+# Start detached:  tmux new -d -s longothers 'bash 03_experiments/run_long_others.sh; exec bash'
 cd "$(dirname "$0")/.." || exit 1
 source 03_experiments/queue_lib.sh
 

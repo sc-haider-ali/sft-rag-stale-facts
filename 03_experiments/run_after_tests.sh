@@ -2,7 +2,7 @@
 # GPU queue after run_all_tests.sh: the stale-fact probe for every model, then the judge
 # (pilot on validation answers first, then every test run). Resumable: finished parts are skipped
 # (the judge caches each verdict).
-# Start detached:  tmux new -d -s pieas-after 'bash 03_experiments/run_after_tests.sh; exec bash'
+# Start detached:  tmux new -d -s after 'bash 03_experiments/run_after_tests.sh; exec bash'
 # Watch:           tail -f 04_evaluation/runs/logs/progress.txt
 cd "$(dirname "$0")/.." || exit 1
 LOGS=04_evaluation/runs/logs

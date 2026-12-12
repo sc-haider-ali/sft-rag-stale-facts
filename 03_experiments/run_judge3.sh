@@ -4,7 +4,7 @@
 # skipped), then the summary, the agreement and the blind human-check sheet.
 # Waits until run_extras, run_long, run_top10, run_idk_others and run_two_docs have all ended;
 # run_epochs_others.sh waits for this one and calls it again (--now) for the epoch runs.
-# Start detached:  tmux new -d -s pieas-judge3 'bash 03_experiments/run_judge3.sh; exec bash'
+# Start detached:  tmux new -d -s judge3 'bash 03_experiments/run_judge3.sh; exec bash'
 cd "$(dirname "$0")/.." || exit 1
 source 03_experiments/queue_lib.sh
 J3=04_evaluation/judge/judge3.py

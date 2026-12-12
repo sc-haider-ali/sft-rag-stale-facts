@@ -182,7 +182,7 @@ def fig_design():
 
 # ---------- Figure 5: refusal by type of unanswerable question (Llama) ----------
 def fig_refusal_types():
-    R = json.load(open(HERE / "refusal_by_type.json"))
+    R = N["refusal_by_type"]
     G = ["not on site (A)", "not published (B)", "opinion/comparison (B)", "inappropriate"]
     lab = [f"{a}\nn={R['llama']['C1'][g][1]}" for a, g in zip(["Not on site", "Not published", "Opinion /\ncomparison", "Inappropriate"], G)]
     bars = [("C1", "RAG", "#9a9a9a"), ("C2", "Fine-tuned (FT)", COL["llama"]), ("IDK", "FT + 6% IDK cards", "#93bff0")]

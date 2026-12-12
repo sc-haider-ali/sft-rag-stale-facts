@@ -1,6 +1,6 @@
-"""M7 step 3: check every synthesised pair; log how many each stage removes.
+"""Check every synthesised pair; log how many each stage removes.
 
-Stages, in the plan's order (a failing check removes only that version of a fact; the fact
+Stages, in order (a failing check removes only that version of a fact; the fact
 stays while at least one version passes):
   rules (no GPU, .venv)
     1. valid JSON                     (counted per excerpt, from raw_outputs.jsonl)
@@ -9,14 +9,14 @@ stays while at least one version passes):
     4. every number in the answer appears in the evidence
     5. no "this", "these", "the above", "the text", "the passage", "the document", "the table"
     6. nothing that depends on a token Qwen flagged as garbled OCR
-  llm (gpt-oss-20b, OpenAI family: a second family, as the plan requires)
+  llm (gpt-oss-20b, OpenAI family: a second family)
     7. the answer is supported by the evidence (else the whole fact goes). For table excerpts
        the verifier sees the whole row(s) the evidence quote sits in: a quoted cell
        ("Aggregate Score: 75.38") does not name its programme, the row does (2026-12-04).
     8. each version is self-contained and is answered by the answer (the three versions
        ask the same thing)
 
-prints counts only, never pairs.
+Prints counts only, never pairs. The study ran both stages for the tags "full" and "tables2".
 
 Run:
   .venv/bin/python 01_data_collection/verify.py rules --tag pilot

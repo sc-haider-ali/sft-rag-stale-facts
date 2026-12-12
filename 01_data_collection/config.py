@@ -45,7 +45,7 @@ CRAWL_EXCLUDED    = RAW_DIR / "excluded.jsonl"   # every URL not fetched, with t
 CRAWL_OFFSITE     = RAW_DIR / "offsite_links.jsonl"
 CRAWL_AUDIT       = DATA_DIR / "stats" / "crawl_audit.md"
 
-# The lab network resolves some pieas.edu.pk hosts to internal servers with the
+# Our network resolves some pieas.edu.pk hosts to internal servers with the
 # wrong TLS certificate. Resolve PIEAS hosts through public DNS instead.
 PUBLIC_DNS_SERVER = "8.8.8.8"
 

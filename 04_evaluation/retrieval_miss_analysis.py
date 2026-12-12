@@ -23,6 +23,7 @@ def found(t, urls):
     g = norm(t["gold_url"])
     return any(same(g, norm(u)) for u in urls) or ("faqs" in g and any("closingmerit" in norm(u) for u in urls))
 
+YEARS = {str(y) for y in range(2015, 2030)}
 R = Retriever()
 meta = R.meta
 ans = [i for i, t in test.items() if t["kind"] == "answerable"]
@@ -40,10 +41,10 @@ for i in ans:
         for h in allhits:
             if found(t, [h["url"]]):
                 rank = h["rank"]; break
-    nums = set(re.findall(r"\d[\d,]*(?:\.\d+)?", t["gold_answer"])) - {str(y) for y in range(2015, 2030)}
-    nums = {n.rstrip(",") for n in nums if len(n.rstrip(",")) >= 2}
+    nums = [n.rstrip(",") for n in re.findall(r"\d[\d,]*(?:\.\d+)?", t["gold_answer"])]
+    nums = list(dict.fromkeys(n for n in nums if len(n) >= 2 and n not in YEARS))     # in order of appearance
     top_text = " ".join(h["text"] for h in top5)
-    fact_elsewhere = bool(nums) and all(n in top_text for n in list(nums)[:3])
+    fact_elsewhere = bool(nums) and all(n in top_text for n in nums[:3])
     q = t["question"]
     roman_urdu = bool(re.search(r"\b(hai|hy|hoti|kya|ka|ki|ke|mein|nhi|nahi|yaar|kar|hoga|hojaye|bhi|ko|se)\b", q.lower()))
     rows.append({"id": i, "set": t["set"], "hit": hit, "in_index": in_index, "in_clean": in_clean,

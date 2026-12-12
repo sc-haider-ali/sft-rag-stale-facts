@@ -1,8 +1,8 @@
 #!/bin/bash
-# answer + evidence check (decided 2026-12-09): Llama, seed 1, 3 epochs, trained on
+# Answer + evidence card check (decided 2026-12-09): Llama, seed 1, 3 epochs, trained on
 # train_long.jsonl (01_data_collection/make_long_cards.py). Waits until run_extras.sh has finished
 # so the two queues never share the GPU, and stops if that queue failed.
-# Start detached:  tmux new -d -s pieas-long 'bash 03_experiments/run_long.sh; exec bash'
+# Start detached:  tmux new -d -s long 'bash 03_experiments/run_long.sh; exec bash'
 cd "$(dirname "$0")/.." || exit 1
 source 03_experiments/queue_lib.sh
 

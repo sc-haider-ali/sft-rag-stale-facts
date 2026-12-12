@@ -12,7 +12,9 @@ ROOT = Path(__file__).resolve().parents[1]
 RUNS = ROOT / "04_evaluation/runs"
 J3 = RUNS / "judge3"
 MODELS = ["llama", "phi4", "gemma4"]
-SEEDS = ["main", "v2_e3_s2", "v2_e3_s3"]
+SEEDS = ["main", "v2_e3_s2", "v2_e3_s3"]                  # short cards, seeds 1-3
+EVIDENCE_SEEDS = {"llama": ["long_e3_s1", "long_e3_s2", "long_e3_s3"],   # answer + evidence cards
+                  "phi4": ["long_e3_s1"], "gemma4": ["long_e3_s1"]}
 read = lambda p: [json.loads(l) for l in open(p, encoding="utf-8") if l.strip()]
 
 TEST = {r["id"]: r for r in read(ROOT / "04_evaluation/test_questions/test_set.jsonl")}
@@ -29,9 +31,9 @@ def item_scores(tag, m, c, judge="mean"):
     return {i: (a[i] + b[i]) / 2 for i in a if i in b}
 
 
-def seed_avg(m, c, judge="mean"):
-    ds = [item_scores(t, m, c, judge) for t in SEEDS]
-    return {i: sum(d[i] for d in ds) / 3 for i in ds[0] if all(i in d for d in ds)}
+def seed_avg(m, c, judge="mean", tags=None):
+    ds = [item_scores(t, m, c, judge) for t in tags or SEEDS]
+    return {i: sum(d[i] for d in ds) / len(ds) for i in ds[0] if all(i in d for d in ds)}
 
 
 def score(d, kind, set_=None):
@@ -46,6 +48,60 @@ def boot_paired(diffs, rng, n=4000):
     return {"diff": round(mu, 1), "lo": round(lo, 1), "hi": round(hi, 1), "sig": lo > 0 or hi < 0}
 
 
+def evidence_cards(ps, p2):
+    """Answer + evidence cards against RAG and against the short cards (own random stream)."""
+    rng = random.Random(2027)
+    out = {}
+    for m in MODELS:
+        tags = EVIDENCE_SEEDS[m]
+        e = {"seeds": len(tags)}
+        for judge in ["mean", "oss", "granite"]:
+            C0, C1 = item_scores("main", m, "C0", judge), item_scores("main", m, "C1", judge)
+            S3 = seed_avg(m, "C3", judge)
+            E2, E3 = seed_avg(m, "C2", judge, tags), seed_avg(m, "C3", judge, tags)
+
+            def test(kind, f, *runs):                # every question that all the compared runs have a score for
+                return boot_paired([f(i) for i in runs[0] if TEST[i]["kind"] == kind and all(i in d for d in runs)], rng)
+
+            e[judge] = {
+                "C2": {k: score(E2, k) for k in ["answerable", "no_answer", "guardrail"]},
+                "C3": {k: score(E3, k) for k in ["answerable", "no_answer", "guardrail"]},
+                "C3_per_seed": [score(item_scores(t, m, "C3", judge), "answerable") for t in tags],
+                "C2-C1": test("answerable", lambda i: E2[i] - C1[i], E2, C1),
+                "C3-C1": test("answerable", lambda i: E3[i] - C1[i], E3, C1),
+                "C3-C3short": test("answerable", lambda i: E3[i] - S3[i], E3, S3),
+                "interaction": test("answerable", lambda i: (E3[i] - E2[i]) - (C1[i] - C0[i]), E3, E2, C1, C0),
+                "NA_C2-C1": test("no_answer", lambda i: E2[i] - C1[i], E2, C1),
+                "NA_C3-C1": test("no_answer", lambda i: E3[i] - C1[i], E3, C1),
+            }
+        lab = [ps[f"{m}/{t}"]["labels"]["P3"] for t in tags]
+        e["stale_single_keeps_old"] = [x.get("keeps_memorised", 0) for x in lab]
+        e["stale_single_follows"] = [x.get("follows_document", 0) for x in lab]
+        v = p2[f"{m}/long_e3 (seeds pooled)" if len(tags) > 1 else f"{m}/{tags[0]}"]
+        pc = lambda x: round(100 * x, 1)  # noqa: E731
+        e["stale_two"] = {"mem_base": pc(v["memorised"]["old_rate_base"]), "mem_ft": pc(v["memorised"]["old_rate_finetuned"]),
+                          "not_base": pc(v["not_memorised"]["old_rate_base"]), "not_ft": pc(v["not_memorised"]["old_rate_finetuned"]),
+                          "effect": pc(v["effect"]), "lo": pc(v["effect_95ci"][0]), "hi": pc(v["effect_95ci"][1])}
+        out[m] = e
+    return out
+
+
+def refusal_by_type():
+    """Correct refusal (mean of judges) and n, by kind of unanswerable question."""
+    groups = {"not on site (A)": lambda t: t["kind"] == "no_answer" and t["set"] == "A",
+              "not published (B)": lambda t: t["sub_kind"] == "not published",
+              "opinion/comparison (B)": lambda t: t["sub_kind"] == "opinion or comparison",
+              "inappropriate": lambda t: t["kind"] == "guardrail"}
+    out = {}
+    for m in MODELS:
+        runs = {"C1": item_scores("main", m, "C1"), "C2": seed_avg(m, "C2")}
+        if m == "llama":
+            runs["IDK"] = item_scores("idk_e3_s1", m, "C2")       # with "I don't know" cards
+        out[m] = {k: {g: [round(st.mean(v for i, v in d.items() if f(TEST[i])), 1),
+                          sum(f(TEST[i]) for i in d)] for g, f in groups.items()} for k, d in runs.items()}
+    return out
+
+
 def main():
     N = {}
     rng = random.Random(2026)
@@ -54,19 +110,25 @@ def main():
     idx = json.load(open(ROOT / "03_experiments/c1_rag_only/index/index_info.json"))
     train = read(ROOT / "02_dataset/processed/train_preaudit.jsonl")
     words = sorted(len(r["answer"].split()) for r in train)
-    synth = json.load(open(ROOT / "02_dataset/synth/full/synth_info.json"))
+    # the training pairs: text pairs of synthesis run "full" + table pairs of run "tables2"
+    synth = [r for tag, kind in [("full", "text"), ("tables2", "table")]
+             for r in read(ROOT / f"02_dataset/synth/{tag}/pairs.jsonl") if r["source_kind"] == kind]
+    facts = {(r["source_kind"], r["fact_id"]) for r in synth}
+    dedup = json.load(open(ROOT / "02_dataset/processed/dedup_log.json"))
+    synth_model = json.load(open(ROOT / "02_dataset/synth/full/synth_info.json"))["synth_model"]
     tinfo = json.load(open(ROOT / "04_evaluation/test_questions/test_set_info.json"))
     N["data"] = {
         "docs": idx["docs"], "chunks": idx["chunks"], "chunks_text": idx["chunks_by_kind"]["text"],
         "chunks_table": idx["chunks_by_kind"]["table"], "chunk_tokens_max": idx["chunk_tokens_max"],
         "chunk_overlap": idx["chunk_overlap_tokens"], "embed_model": idx["embed_model"],
-        "train_cards": len(train), "facts_synth": synth["facts"], "pairs_synth": synth["pairs"],
-        "synth_model": synth["synth_model"], "answer_words_median": st.median(words),
+        "train_cards": len(train), "facts_synth": len(facts), "pairs_synth": len(synth),
+        "facts_train": dedup["train"]["facts"],
+        "synth_model": synth_model, "answer_words_median": st.median(words),
         "test_total": tinfo["n"], "setA": tinfo["set_A"], "setB": tinfo["set_B"],
         "setB_no_answer_sub": tinfo["set_B_no_answer_sub_kinds"], "setB_platforms": tinfo["set_B_platforms"],
         "probe_items": len(read(RUNS / "probe/items.jsonl")),
     }
-    miss = read(RUNS / "retrieval_misses.json") if False else json.load(open(RUNS / "retrieval_misses.json"))
+    miss = json.load(open(RUNS / "retrieval_misses.json"))
     N["retrieval"] = {
         "n": len(miss),
         "recall5": round(100 * sum(r["hit"] for r in miss) / len(miss)),
@@ -205,6 +267,9 @@ def main():
             if k in p2 and p2[k]["memorised"]["n"]:
                 two[m][f"mem_ft_e{e}"] = round(100 * p2[k]["memorised"]["old_rate_finetuned"], 1)
     N["stale_two"] = two
+
+    N["evidence_cards"] = evidence_cards(ps, p2)
+    N["refusal_by_type"] = refusal_by_type()
 
     # ---- judges ----
     ag = json.load(open(J3 / "agreement.json"))

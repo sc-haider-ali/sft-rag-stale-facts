@@ -7,17 +7,17 @@ the short answer style, not to repeat the prompt.
 
 Settings: LoRA r=16, alpha=32, dropout 0.05, all linear layers,
 3 epochs, seeds 1-3, bf16, gradient checkpointing, effective batch 16 (shared/models.py),
-learning rate 2e-4 with cosine decay and 3% warmup. The plan does not fix the learning rate;
+learning rate 2e-4 with cosine decay and 3% warmup. The learning rate was not tuned:
 2e-4 is the usual LoRA default, chosen before any run and recorded in run_info.json.
 
 Run:
-  # pilot on the pre-audit cards (before leak_audit.py has written the final files)
-  .venv/bin/python 03_experiments/train_lora.py --model llama --seed 1 --epochs 3 --tag pilot \\
-      --train 02_dataset/processed/train_preaudit.jsonl --val 02_dataset/processed/val_preaudit.jsonl
-  # final adapters (train.jsonl / val.jsonl from leak_audit.py)
-  .venv/bin/python 03_experiments/train_lora.py --model llama --seed 1 --epochs 3
+  # standard (short) cards; the main runs use the folder prefix v2
+  .venv/bin/python 03_experiments/train_lora.py --model llama --seed 1 --epochs 3 --tag v2
+  # other cards
+  .venv/bin/python 03_experiments/train_lora.py --model llama --seed 1 --epochs 3 --tag long \\
+      --train 02_dataset/processed/train_long.jsonl
   # smoke test: 50 steps on 20 cards, save, reload, answer 3 questions
-  .venv/bin/python 03_experiments/train_lora.py --model llama --smoke --train ... --val ...
+  .venv/bin/python 03_experiments/train_lora.py --model llama --smoke
 
 Output: 03_experiments/adapters/<model>/<tag_>e<epochs>_s<seed>/
   adapter files, run_info.json (settings, data hashes, prompt hash, losses, health check),
@@ -176,8 +176,8 @@ def main() -> None:
     ap.add_argument("--model", required=True, choices=sorted(M.MODELS))
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--epochs", type=int, default=3)
-    ap.add_argument("--train", type=Path, default=P.PROCESSED_DIR / "train.jsonl")
-    ap.add_argument("--val", type=Path, default=P.PROCESSED_DIR / "val.jsonl")
+    ap.add_argument("--train", type=Path, default=P.PROCESSED_DIR / "train_preaudit.jsonl")
+    ap.add_argument("--val", type=Path, default=P.PROCESSED_DIR / "val_preaudit.jsonl")
     ap.add_argument("--tag", default="", help="folder prefix, e.g. 'pilot'")
     ap.add_argument("--smoke", action="store_true", help=f"{SMOKE_STEPS} steps on {SMOKE_CARDS} cards, then reload")
     ap.add_argument("--force", action="store_true", help="overwrite an existing adapter folder")
@@ -191,8 +191,7 @@ def main() -> None:
     cfg = M.get(args.model)
     for path in (args.train, args.val):
         if not path.exists():
-            raise SystemExit(f"{path} not found. leak_audit.py writes the final train.jsonl/val.jsonl; "
-                             "for a pilot pass --train/--val with the *_preaudit.jsonl files and --tag pilot.")
+            raise SystemExit(f"{path} not found; run 01_data_collection/dedup_split.py first")
     name = "smoke" if args.smoke else (f"{args.tag}_" if args.tag else "") + f"e{args.epochs}_s{args.seed}"
     out = P.ADAPTERS_DIR / args.model / name
     if (out / "adapter_config.json").exists() and not (args.force or args.smoke):

@@ -4,9 +4,9 @@
 # is skipped, so after a crash or reboot just start it again.
 #
 # Start detached (survives closing the terminal or the SSH window):
-#   tmux new -d -s pieas-test 'bash 03_experiments/run_all_tests.sh; exec bash'
+#   tmux new -d -s test 'bash 03_experiments/run_all_tests.sh; exec bash'
 # Watch:   tail -f 04_evaluation/runs/logs/progress.txt
-#          tmux attach -t pieas-test      (leave again with Ctrl-b, then d)
+#          tmux attach -t test      (leave again with Ctrl-b, then d)
 cd "$(dirname "$0")/.." || exit 1
 LOGS=04_evaluation/runs/logs
 mkdir -p "$LOGS"

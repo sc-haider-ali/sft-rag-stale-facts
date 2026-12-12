@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""M4 step 3: build the search index used by the RAG conditions (C1 and C3).
+"""Build the search index used by the RAG conditions (C1 and C3).
 
 Input : 02_dataset/cleaned/docs.jsonl   (clean.py; official text and Wikipedia only)
         02_dataset/tables/rows.jsonl    (read_tables.py; rows two readers agreed on)

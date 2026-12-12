@@ -1,21 +1,23 @@
-"""M7 step 2: Qwen turns the cleaned documents and the verified table rows into training pairs.
+"""Qwen turns the cleaned documents and the verified table rows into training pairs.
 
-Prompt: plan handout H5, word for word (its SHA-256 is recorded in synth_info.json).
+Prompt: PROMPT below (its SHA-256 is recorded in synth_info.json).
   - Text: 1,800-character excerpts with 200 characters of overlap, cut at line breaks;
     at most 5 facts per excerpt.
-  - Tables (R12): rows from read_tables.py, at most ROWS_PER_TABLE_CHUNK rows per excerpt,
+  - Tables: rows from read_tables.py, at most ROWS_PER_TABLE_CHUNK rows per excerpt,
     one fact per row, no cap.
   - Every fact comes back in three versions (formal, casual, short) with the same answer and
     evidence. Each version becomes one line in pairs.jsonl with a shared fact_id and a style.
 Source documents are exactly the ones in the search index (same cleaned docs, same table rows,
 OCR tables replaced by verified rows), so SFT and RAG learn from the same material.
 
-whoever writes or checks test questions does not read these pairs before the
-lock. This script prints counts only.
+This script prints counts only.
 
 Run in .venv-vllm (needs the GPU to itself):
   .venv-vllm/bin/python 01_data_collection/synthesize.py --tag pilot --pilot 20
   .venv-vllm/bin/python 01_data_collection/synthesize.py --tag full
+  .venv-vllm/bin/python 01_data_collection/synthesize.py --tag tables2 --kinds table
+The study uses the text pairs of "full" and the table pairs of "tables2" (5 rows per excerpt; the
+table part of "full" used 12 rows and skipped some, so it was replaced).
 Resumable: excerpts already answered in raw_outputs.jsonl are skipped unless --force.
 """
 from __future__ import annotations

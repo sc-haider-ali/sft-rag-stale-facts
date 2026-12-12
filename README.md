@@ -63,8 +63,17 @@ Mean of the two judges, 0-100. Short cards: 3 seeds. Answer + evidence cards: 3 
 | [`04_evaluation/`](04_evaluation/) | Test-set builders, train/test leak audit, judges, retrieval-miss analysis |
 | [`05_analysis/`](05_analysis/) | Scores, bootstrap tests and figures from the result files |
 
-Each script explains its inputs, outputs and command at the top. `04_evaluation/judge/run_judge.py`
-is an earlier 1-5 judge; its scores are not reported.
+Each script explains its inputs, outputs and command at the top. The order is:
+
+1. **Data:** `crawl.py`, `extract.py`, `read_tables.py`, `clean.py`
+2. **Search index:** `build_index.py`
+3. **Training cards:** `synthesize.py`, `verify.py`, `dedup_split.py`, then `make_long_cards.py` and `make_idk_cards.py`
+4. **Test set:** `build_web_set.py`, `build_test_jsonl.py`, `leak_audit.py`
+5. **Training and tests:** the queues listed in [`03_experiments/README.md`](03_experiments/README.md)
+6. **Scores:** `judge3.py`, `score_human_check.py`, `paper_numbers.py`, `make_figures.py`
+
+`04_evaluation/judge/run_judge.py` is an earlier 1-5 judge. Its scores are not reported, but
+`judge3.py` shares code with it.
 
 ## Setup
 

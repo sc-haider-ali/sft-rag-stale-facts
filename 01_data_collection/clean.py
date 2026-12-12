@@ -1,4 +1,4 @@
-"""M4 step 1: clean the extracted text.
+"""Clean the extracted text.
 
 Input : 02_dataset/extracted/extract_log.jsonl (latest line per file, status "ok")
         02_dataset/extracted/docs/<id>.md and <id>.layout.txt

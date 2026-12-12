@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""M4 step 4: the retriever used by C1 (RAG only) and C3 (SFT + RAG).
+"""The retriever used by C1 (RAG only) and C3 (SFT + RAG).
 
 Reads the index that build_index.py wrote (paths from shared/paths.py).
 

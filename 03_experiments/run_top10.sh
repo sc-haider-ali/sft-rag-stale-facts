@@ -2,7 +2,7 @@
 # Top-10 search check (decided 2026-12-09): C1 and C3 for all three models with 10 passages
 # instead of 5 (seed-1 adapter, all 318 test questions), then judged. The main runs stay top 5.
 # Waits until run_extras.sh and run_long.sh have both ended, so queues never share the GPU.
-# Start detached:  tmux new -d -s pieas-top10 'bash 03_experiments/run_top10.sh; exec bash'
+# Start detached:  tmux new -d -s top10 'bash 03_experiments/run_top10.sh; exec bash'
 cd "$(dirname "$0")/.." || exit 1
 source 03_experiments/queue_lib.sh
 

@@ -69,7 +69,7 @@ log = logging.getLogger("crawl")
 
 
 # =============================================================================
-# DNS: resolve PIEAS hosts through public DNS (the lab network points some of
+# DNS: resolve PIEAS hosts through public DNS (our network points some of
 # them at internal servers whose TLS certificate does not match).
 # =============================================================================
 _orig_getaddrinfo = socket.getaddrinfo

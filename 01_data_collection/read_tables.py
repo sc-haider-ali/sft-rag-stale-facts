@@ -1,4 +1,4 @@
-"""M4 step 2: read every table into clean rows. Nobody types a number.
+"""Read every table into clean rows. Nobody types a number.
 
 A number is kept only when two independent readers give the same value for the same row:
 

@@ -5,7 +5,7 @@
 #   C. Llama 1 and 10 epochs (seed 1)                                    -> judge
 # Steps are in queue_lib.sh; every step is skipped if its output already exists, so after a crash
 # just start it again.
-# Start detached:  tmux new -d -s pieas-extras 'bash 03_experiments/run_extras.sh; exec bash'
+# Start detached:  tmux new -d -s extras 'bash 03_experiments/run_extras.sh; exec bash'
 # Watch:           tail -f 04_evaluation/runs/logs/progress.txt
 cd "$(dirname "$0")/.." || exit 1
 source 03_experiments/queue_lib.sh

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""M4 "done when" check: for 5 hand-picked practice questions, the passage with the answer
+"""Quick check of the index: for 5 hand-picked practice questions, the passage with the answer
 must be in the top 5.
 
 These are DEV questions written while building the pipeline. They are not test questions

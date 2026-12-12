@@ -5,7 +5,7 @@
 #     (a) decline at least 50% of the no-answer questions (judge score 5), and
 #     (b) lose at most 5 points of "right" (judge >= 4) on answerable questions vs standard SFT.
 # Waits until run_extras.sh, run_long.sh and run_top10.sh have all ended.
-# Start detached:  tmux new -d -s pieas-idk 'bash 03_experiments/run_idk_others.sh; exec bash'
+# Start detached:  tmux new -d -s idk 'bash 03_experiments/run_idk_others.sh; exec bash'
 cd "$(dirname "$0")/.." || exit 1
 source 03_experiments/queue_lib.sh
 

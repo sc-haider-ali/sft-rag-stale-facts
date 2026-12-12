@@ -6,6 +6,7 @@ import json
 import random
 import re
 import statistics as st
+import unicodedata
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -184,6 +185,74 @@ def stale_by_card():
     return out
 
 
+def stale_by_memory():
+    """One changed document, short cards, 3 epochs, all seeds: old values on facts the model had memorised or not."""
+    out = {}
+    for m in MODELS + ["all"]:
+        rows = [r for k in (MODELS if m == "all" else [m]) for t in SEEDS
+                for r in read(RUNS / f"probe/{k if t == 'main' else f'{k}__{t}'}.jsonl") if r["condition"] == "P3"]
+        out[m] = {}
+        for name, want in [("memorised", True), ("not_memorised", False)]:
+            xs = [r["label"] == "keeps_memorised" for r in rows if r["memorised"] == want]
+            out[m][name] = {"old": sum(xs), "n": len(xs), "share": round(100 * st.mean(xs), 1)}
+    return out
+
+
+def plain(s):
+    """Letters and digits only, with the broken ligatures of some PDFs repaired."""
+    s = unicodedata.normalize("NFKC", s.replace("\u019f", "ti").replace("\u01a9", "tt")).lower()
+    return re.sub(r"[^a-z0-9]+", " ", s).strip()
+
+
+def copied_answers():
+    """Share of answers to unanswerable questions that equal a training answer word for word (yes and no left out)."""
+    cards = {plain(r["answer"]) for r in read(ROOT / "02_dataset/processed/train_preaudit.jsonl")} - {"yes", "no"}
+    out = {}
+    for m in MODELS:
+        out[m] = {}
+        for c in ["C0", "C1", "C2", "C3"]:
+            xs = [plain(r["answer"]) in cards for t in (SEEDS if c in ("C2", "C3") else ["main"])
+                  for r in run_rows(t, m, c) if TEST[r["id"]]["kind"] == "no_answer"]
+            out[m][c] = round(100 * st.mean(xs), 1)
+    return out
+
+
+def invented_quotes():
+    """Evidence cards: how often the quoted website line is in none of the website's documents.
+
+    missing: not found word for word (spaces, case and punctuation ignored). far: in addition, no document holds at
+    least half of the quote's three-word sequences, so the line is not a light rewording of a real one.
+    """
+    docs = [r["text"] for r in read(ROOT / "02_dataset/cleaned/docs.jsonl")]
+    docs += [r.get("text", "") for r in read(ROOT / "03_experiments/c1_rag_only/index/pieas_meta.jsonl")]
+    docs = [plain(d) for d in docs]
+    solid = "|".join(d.replace(" ", "") for d in docs)
+    tri = lambda t: {" ".join(t[i:i + 3]) for i in range(len(t) - 2)}  # noqa: E731
+    doc_tri = [tri(d.split()) for d in docs]
+    quote = re.compile(r'website says: "(.*?)"?\s*$', re.S)
+
+    def check(answers):
+        n = missing = far = total = 0
+        for a in answers:
+            total += 1
+            q = quote.search(a)
+            if not q or not plain(q.group(1)):
+                continue
+            q = plain(q.group(1))
+            n += 1
+            if q.replace(" ", "") not in solid:
+                missing += 1
+                t = tri(q.split())
+                far += not t or max(len(t & d) for d in doc_tri) < 0.5 * len(t)
+        return {"answers": total, "quotes": n, "missing": round(100 * missing / n, 1), "far": round(100 * far / n, 1)}
+    out = {"training_cards": check(r["answer"] for r in read(ROOT / "02_dataset/processed/train_long.jsonl"))}
+    for m in MODELS:
+        out[m] = {c: {k: check(r["answer"] for t in EVIDENCE_SEEDS[m] for r in run_rows(t, m, c)
+                               if TEST[r["id"]]["kind"] == k and not r.get("hit_max_new"))
+                      for k in ["answerable", "no_answer"]} for c in ["C2", "C3"]}
+    return out
+
+
 def main():
     N = {}
     rng = random.Random(2026)
@@ -355,6 +424,9 @@ def main():
     N["literal_idk"] = literal_idk()
     N["by_retrieval"] = by_retrieval()
     N["stale_by_card"] = stale_by_card()
+    N["stale_by_memory"] = stale_by_memory()
+    N["copied_answers"] = copied_answers()
+    N["invented_quotes"] = invented_quotes()
 
     # ---- judges ----
     ag = json.load(open(J3 / "agreement.json"))

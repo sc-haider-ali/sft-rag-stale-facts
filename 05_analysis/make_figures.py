@@ -108,7 +108,7 @@ def fig_design():
 
     box(0.5, 9.5, 13, 15, f"University\nwebsite\n{d['docs']} pages\nand PDFs", bold=True)
     box(18.5, 21, 18, 12, f"{d['train_cards']:,} training cards\nshort answer, or\nanswer + evidence")
-    box(41, 21, 16, 12, "LoRA fine-tuning\n1, 3, 10 epochs\n3 seeds")
+    box(41, 21, 16, 12, "LoRA finetuning\n1, 3, 10 epochs\n3 seeds")
     box(18.5, 1, 18, 12, f"Retriever\n{d['chunks']:,} chunks\ntop 5 passages")
     arrow(13.9, 20.5, 18.1, 27)
     arrow(13.9, 13.5, 18.1, 7)
@@ -247,7 +247,7 @@ def fig_two_docs():
     ax.set_ylim(y + 1.1, 8.6)
     ax.set_xlabel("Old value chosen (%)")
     ax.plot([], [], marker="o", markerfacecolor="white", markeredgecolor=INK2, markersize=5.5, linestyle="none", label="base model")
-    ax.plot([], [], marker="o", color=INK2, markersize=5.5, linestyle="none", label="fine-tuned")
+    ax.plot([], [], marker="o", color=INK2, markersize=5.5, linestyle="none", label="finetuned")
     ax.legend(loc="lower center", bbox_to_anchor=(0.4, 1.0), ncol=2, handletextpad=0.2)
     save(fig, "fig6_two_docs")
 

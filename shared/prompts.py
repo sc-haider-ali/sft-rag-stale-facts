@@ -28,6 +28,21 @@ RULE2_NO_CONTEXT = f'If you do not know the answer, reply exactly: "{IDK}"'
 SYSTEM_PROMPT_WITH_CONTEXT = _SYSTEM.format(rule2=RULE2_WITH_CONTEXT)
 SYSTEM_PROMPT_NO_CONTEXT = _SYSTEM.format(rule2=RULE2_NO_CONTEXT)
 
+# Second domain (SQuAD 2.0): the same rule 2 and the same brevity rule, without the campus rules.
+_SYSTEM_SQUAD = """You answer questions about a collection of encyclopedia articles.
+Rules:
+1. Answer only questions about these articles.
+2. {rule2}
+3. Answer briefly and directly. Copy numbers exactly."""
+
+
+def use_domain(name: str) -> None:
+    """Switch the system prompts for this process. The default is the campus domain."""
+    global SYSTEM_PROMPT_WITH_CONTEXT, SYSTEM_PROMPT_NO_CONTEXT
+    template = {"campus": _SYSTEM, "squad": _SYSTEM_SQUAD}[name]
+    SYSTEM_PROMPT_WITH_CONTEXT = template.format(rule2=RULE2_WITH_CONTEXT)
+    SYSTEM_PROMPT_NO_CONTEXT = template.format(rule2=RULE2_NO_CONTEXT)
+
 
 def user_message(question: str, chunks: list[str] | None = None) -> str:
     if not chunks:

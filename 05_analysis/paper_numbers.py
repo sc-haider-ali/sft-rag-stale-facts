@@ -16,6 +16,7 @@ MODELS = ["llama", "phi4", "gemma4"]
 SEEDS = ["main", "v2_e3_s2", "v2_e3_s3"]                  # short cards, seeds 1-3
 EVIDENCE_SEEDS = {"llama": ["long_e3_s1", "long_e3_s2", "long_e3_s3"],   # answer + evidence cards
                   "phi4": ["long_e3_s1"], "gemma4": ["long_e3_s1"]}
+DIVERGED = {"gemma4/v2_e10_s1", "gemma4/neg_e3_s2"}     # training loss jumped and stayed high; the answers are blank
 read = lambda p: [json.loads(l) for l in open(p, encoding="utf-8") if l.strip()]
 
 TEST = {r["id"]: r for r in read(ROOT / "04_evaluation/test_questions/test_set.jsonl")}
@@ -253,6 +254,27 @@ def invented_quotes():
     return out
 
 
+def judge_agreement():
+    """Same label, Cohen's kappa and leniency over all judged answers; the diverged runs (blank answers) are left out."""
+    pairs, gap = {"answerable": [], "no_answer": [], "guardrail": []}, {m: [] for m in MODELS}
+    for f in sorted((J3 / "oss").glob("*/*/C*.jsonl")):
+        tag, m, c = f.parts[-3], f.parts[-2], f.stem
+        if f"{m}/{tag}" in DIVERGED:
+            continue
+        a, b = pts("oss", tag, m, c), pts("granite", tag, m, c)
+        for i in a.keys() & b.keys():
+            pairs[TEST[i]["kind"]].append((a[i], b[i]))
+            gap[m].append(b[i] - a[i])
+
+    def stats(xs):
+        same = sum(x == y for x, y in xs) / len(xs)
+        chance = sum((sum(x == v for x, _ in xs) / len(xs)) * (sum(y == v for _, y in xs) / len(xs)) for v in (0, 50, 100))
+        return {"same": round(100 * same, 1), "kappa": round((same - chance) / (1 - chance), 3), "n": len(xs)}
+    out = {k: stats(v) for k, v in pairs.items()}
+    out["all"] = stats([p for v in pairs.values() for p in v])
+    return out, {m: round(st.mean(v), 1) for m, v in gap.items()}
+
+
 def main():
     N = {}
     rng = random.Random(2026)
@@ -429,13 +451,11 @@ def main():
     N["invented_quotes"] = invented_quotes()
 
     # ---- judges ----
-    ag = json.load(open(J3 / "agreement.json"))
+    agreement, leniency = judge_agreement()
     N["judges"] = {
         "pilot": {j: json.load(open(J3 / j / "pilot_summary.json"))["agreement_with_exact_match"] for j in ["oss", "granite"]},
         "pilot_n": json.load(open(J3 / "oss" / "pilot_summary.json"))["n"],
-        "agreement": {k: {"same": round(100 * v["same_label"], 1), "kappa": v["kappa"], "n": v["n"]}
-                      for k, v in ag.items() if isinstance(v, dict) and "kappa" in v},
-        "leniency": ag["granite_minus_oss_points_by_tested_model"],
+        "agreement": agreement, "leniency": leniency,
     }
 
     # ---- failed / skipped, from the queue log ----

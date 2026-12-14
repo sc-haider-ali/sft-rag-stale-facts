@@ -26,3 +26,4 @@ __pycache__/
 03_experiments/*/index/
 05_analysis/fig/
 05_analysis/*.json
+04_evaluation/runs_squad/

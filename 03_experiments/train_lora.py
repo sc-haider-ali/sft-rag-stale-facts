@@ -179,6 +179,7 @@ def main() -> None:
     ap.add_argument("--train", type=Path, default=P.PROCESSED_DIR / "train_preaudit.jsonl")
     ap.add_argument("--val", type=Path, default=P.PROCESSED_DIR / "val_preaudit.jsonl")
     ap.add_argument("--tag", default="", help="folder prefix, e.g. 'pilot'")
+    ap.add_argument("--domain", default="campus", choices=("campus", "squad"), help="which system prompt to train with")
     ap.add_argument("--smoke", action="store_true", help=f"{SMOKE_STEPS} steps on {SMOKE_CARDS} cards, then reload")
     ap.add_argument("--force", action="store_true", help="overwrite an existing adapter folder")
     args = ap.parse_args()
@@ -188,6 +189,7 @@ def main() -> None:
     import peft
     import transformers
 
+    PR.use_domain(args.domain)
     cfg = M.get(args.model)
     for path in (args.train, args.val):
         if not path.exists():
@@ -292,6 +294,7 @@ def main() -> None:
               "adapter_says_idk": sum(PR.IDK.lower() in r["adapter"].lower() for r in rows)}
 
     info = {"model": args.model, "hf_id": cfg["hf_id"], "seed": args.seed, "epochs": args.epochs, "tag": args.tag,
+            "domain": args.domain,
             "finished_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "train_file": str(args.train.resolve().relative_to(ROOT)), "train_sha256": sha256_file(args.train),
             "val_file": str(args.val.resolve().relative_to(ROOT)), "val_sha256": sha256_file(args.val),

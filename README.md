@@ -24,11 +24,12 @@ alone and together.
 |---|---|
 | Models | Llama-3.1-8B-Instruct, phi-4 (14B), Gemma-4-12B-it |
 | Fine-tuning | LoRA (r = 16, alpha = 32), 5,567 training cards, 3 epochs, 3 seeds; 1 and 10 epochs with one seed |
-| Training cards | *Short*: the answer only. *Answer + evidence*: the answer plus the quoted source line |
+| Training cards | *Short*: the answer only. *Answer + evidence*: the answer plus the quoted source line. *Negative*: 1,856 unanswerable questions answered "I don't know", added to the short cards |
+| Second dataset | SQuAD 2.0 (dev set): the same number of cards, 300 answerable and 300 unanswerable test questions |
 | Retrieval | `bge-small-en-v1.5`, 1,079 chunks from 374 documents, top 5 (top 10 as a check) |
 | Test set | 318 questions: 183 answerable, 126 with no answer on the site, 9 inappropriate or private |
 | Scoring | Two local LLM judges (gpt-oss-20b, Granite 4.0 H Small), mean score 0-100; 80 verdicts checked blind by a person |
-| Statistics | Paired bootstrap over questions, 95% intervals |
+| Statistics | Paired bootstrap over questions, 95% intervals; Holm correction over 42 comparisons |
 | Stale facts | 141 changed facts: the new document alone, and the old and new documents side by side |
 
 ## Main results
@@ -41,7 +42,7 @@ Mean of the two judges, 0-100. Short cards: 3 seeds. Answer + evidence cards: 3 
 | *Answerable questions* | | | |
 | RAG | 37.2 | 41.7 | 33.2 |
 | FT + RAG, short cards | 38.3 | 38.5 | 37.2 |
-| FT + RAG, answer + evidence cards | **45.2** | 41.6 | **48.5** |
+| FT + RAG, answer + evidence cards | **45.4** | 41.5 | **48.4** |
 | *Correctly saying "I don't know"* | | | |
 | RAG | **69.4** | **74.0** | **85.1** |
 | FT + RAG, short cards | 13.7 | 12.3 | 14.9 |
@@ -49,8 +50,33 @@ Mean of the two judges, 0-100. Short cards: 3 seeds. Answer + evidence cards: 3 
 
 - Fine-tuning without RAG never significantly beat RAG.
 - With RAG, answer + evidence cards helped Llama and Gemma, but not phi-4.
-- Every fine-tuned model mostly stopped saying "I don't know", with both card types.
+- Trained only on answered questions, every fine-tuned model stopped saying "I don't know", with both card types.
 - The two judges differ in strictness; the human check agreed more often with the stricter one (gpt-oss).
+
+### Can refusal be taught?
+
+In these runs a quarter of the training questions are unanswerable and answered "I don't know" (*negative cards*, added to the
+short cards). Campus: mean of the two judges, 3 seeds (Gemma 2, because one run diverged). SQuAD 2.0: share of
+unanswerable questions refused, and share of answerable questions whose answer contains a gold answer, 1 seed.
+
+| | Campus: refusal | Campus: answerable | SQuAD: refused | SQuAD: correct |
+|---|---|---|---|---|
+| Llama, RAG | 69.4 | 37.2 | 54% | 80% |
+| Llama, FT + RAG, short | 13.7 | 38.3 | 0% | 77% |
+| Llama, FT + RAG, negative | 73.2 | 26.8 | 49% | 75% |
+| phi-4, RAG | 74.0 | 41.7 | 66% | 79% |
+| phi-4, FT + RAG, short | 12.3 | 38.5 | 0% | 83% |
+| phi-4, FT + RAG, negative | 79.7 | 22.8 | 71% | 79% |
+| Gemma, RAG | 85.1 | 33.2 | 58% | 84% |
+| Gemma, FT + RAG, short | 14.9 | 37.2 | 0% | 81% |
+| Gemma, FT + RAG, negative | 90.7 | 20.8 | 65%* | 48%* |
+
+\* Seed 2, after seed 1 diverged. Training was unstable: short cards with the same seed give 0% and 52%, so this row
+says nothing about accuracy.
+
+- Refusal comes back to the level of RAG. On the campus data it costs 11 to 16 points on answerable questions; on
+  SQuAD 2.0 the cost is small for Llama and phi-4.
+- Up to 4 of 24 sampled negative cards are in fact answered on the website, which may make the campus cost look larger.
 
 ## Repository map
 
@@ -67,10 +93,11 @@ Each script explains its inputs, outputs and command at the top. The order is:
 
 1. **Data:** `crawl.py`, `extract.py`, `read_tables.py`, `clean.py`
 2. **Search index:** `build_index.py`
-3. **Training cards:** `synthesize.py`, `verify.py`, `dedup_split.py`, then `make_long_cards.py` and `make_idk_cards.py`
+3. **Training cards:** `synthesize.py`, `verify.py`, `dedup_split.py`, then `make_long_cards.py`, `make_idk_cards.py` and `make_negative_cards.py`
 4. **Test set:** `build_web_set.py`, `build_test_jsonl.py`, `leak_audit.py`
-5. **Training and tests:** the queues listed in [`03_experiments/README.md`](03_experiments/README.md)
-6. **Scores:** `judge3.py`, `score_human_check.py`, `paper_numbers.py`, `make_figures.py`
+5. **Training and tests:** the queues listed in [`03_experiments/README.md`](03_experiments/README.md), then
+   `run_negatives.sh` (negative cards and `squad_experiment.py`) and `run_squad_retry.sh`
+6. **Scores:** `judge3.py`, `score_human_check.py`, `paper_numbers.py`, `negative_cards.py`, `multiple_comparisons.py`, `make_figures.py`
 
 `04_evaluation/judge/run_judge.py` is an earlier 1-5 judge. Its scores are not reported, but
 `judge3.py` shares code with it.

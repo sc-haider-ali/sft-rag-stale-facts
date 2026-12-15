@@ -34,19 +34,19 @@ alone and together.
 
 ## Main results
 
-Mean of the two judges, 0-100. Short cards: 3 seeds. Answer + evidence cards: 3 seeds for Llama,
-**1 seed** for phi-4 and Gemma.
+Mean of the two judges, 0-100. Short cards: 3 seeds. Answer + evidence cards: 3 seeds for Llama and Gemma,
+**1 seed** for phi-4.
 
 | | Llama | phi-4 | Gemma |
 |---|---|---|---|
 | *Answerable questions* | | | |
 | RAG | 37.2 | 41.7 | 33.2 |
 | FT + RAG, short cards | 38.3 | 38.5 | 37.2 |
-| FT + RAG, answer + evidence cards | **45.4** | 41.5 | **48.4** |
+| FT + RAG, answer + evidence cards | **45.4** | 41.5 | **46.3** |
 | *Correctly saying "I don't know"* | | | |
 | RAG | **69.4** | **74.0** | **85.1** |
 | FT + RAG, short cards | 13.7 | 12.3 | 14.9 |
-| FT + RAG, answer + evidence cards | 9.7 | 9.7 | 16.7 |
+| FT + RAG, answer + evidence cards | 9.7 | 9.7 | 14.9 |
 
 - Fine-tuning without RAG never significantly beat RAG.
 - With RAG, answer + evidence cards helped Llama and Gemma, but not phi-4.
@@ -78,6 +78,16 @@ says nothing about accuracy.
   SQuAD 2.0 the cost is small for Llama and phi-4.
 - Up to 4 of 24 sampled negative cards are in fact answered on the website, which may make the campus cost look larger.
 
+### Checks added after review
+
+| Check | Result |
+|---|---|
+| Quoted source line removed before judging | Much of the evidence-card gain is credit for the quote: Llama keeps +3.1 and Gemma +5.2 over RAG, not significant on the mean of the two judges |
+| Without the 103 files from the disallowed folder (new index; short and evidence models trained again) | Every significant difference from RAG keeps its sign; evidence cards still beat RAG for Llama (+7.4) and Gemma (+9.7) |
+| Training with five retrieved passages per card (Llama, 1 seed; for 25% of cards no passage holds the answer) | Refusal returns (94.6 vs 69.4 for RAG), but answerable score falls to 15.3: it says "I don't know" to 74% of answerable questions |
+
+All training runs together took 57.6 GPU hours (measured). Scripts: the `review_*` files and `run_review.sh`.
+
 ## Repository map
 
 | Folder | What it holds |
@@ -98,6 +108,7 @@ Each script explains its inputs, outputs and command at the top. The order is:
 5. **Training and tests:** the queues listed in [`03_experiments/README.md`](03_experiments/README.md), then
    `run_negatives.sh` (negative cards and `squad_experiment.py`) and `run_squad_retry.sh`
 6. **Scores:** `judge3.py`, `score_human_check.py`, `paper_numbers.py`, `negative_cards.py`, `multiple_comparisons.py`, `make_figures.py`
+7. **Checks after review:** `run_review.sh` (queue), `judge_review.py`, then `review_judged.py`, `review_tables.py` and the other `05_analysis/review_*.py` scripts
 
 `04_evaluation/judge/run_judge.py` is an earlier 1-5 judge. Its scores are not reported, but
 `judge3.py` shares code with it.

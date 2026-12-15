@@ -15,7 +15,7 @@ J3 = RUNS / "judge3"
 MODELS = ["llama", "phi4", "gemma4"]
 SEEDS = ["main", "v2_e3_s2", "v2_e3_s3"]                  # short cards, seeds 1-3
 EVIDENCE_SEEDS = {"llama": ["long_e3_s1", "long_e3_s2", "long_e3_s3"],   # answer + evidence cards
-                  "phi4": ["long_e3_s1"], "gemma4": ["long_e3_s1"]}
+                  "phi4": ["long_e3_s1"], "gemma4": ["long_e3_s1", "long_e3_s2", "long_e3_s3"]}
 DIVERGED = {"gemma4/v2_e10_s1", "gemma4/neg_e3_s2"}     # training loss jumped and stayed high; the answers are blank
 read = lambda p: [json.loads(l) for l in open(p, encoding="utf-8") if l.strip()]
 
@@ -133,7 +133,9 @@ def literal_idk():
                       if TEST[r["id"]]["kind"] != "guardrail" and r["id"] in p[t]]
                 e[f"wrong_{judge}"] = round(100 * sum(xs) / len(xs), 1)
             out["per_condition"][m][name] = e
-    # every fine-tuned test run without "I don't know" cards; the diverged run is left out
+    # every test run of a model finetuned only on answered questions: 18 with short cards and 3 epochs, 6 with 1 epoch,
+    # 4 with 10 epochs, 10 with evidence cards, 3 with ten passages (FT+RAG only). Gemma's 10 epoch model diverged;
+    # its two runs (C2 and C3) are left out.
     n = k = runs = 0
     for m in MODELS:
         for tag in ["v2_e1_s1", *SEEDS, "v2_e10_s1", *EVIDENCE_SEEDS[m], "top10"]:
@@ -223,34 +225,62 @@ def invented_quotes():
 
     missing: not found word for word (spaces, case and punctuation ignored). far: in addition, no document holds at
     least half of the quote's three-word sequences, so the line is not a light rewording of a real one.
+    in_passages: share of the quotes that stand in one of the five passages the model was given (RAG runs only).
     """
     docs = [r["text"] for r in read(ROOT / "02_dataset/cleaned/docs.jsonl")]
+    # the index chunks hold the running text and the 174 tables written out as lines
     docs += [r.get("text", "") for r in read(ROOT / "03_experiments/c1_rag_only/index/pieas_meta.jsonl")]
     docs = [plain(d) for d in docs]
     solid = "|".join(d.replace(" ", "") for d in docs)
     tri = lambda t: {" ".join(t[i:i + 3]) for i in range(len(t) - 2)}  # noqa: E731
     doc_tri = [tri(d.split()) for d in docs]
     quote = re.compile(r'website says: "(.*?)"?\s*$', re.S)
+    shown = {r["id"]: [plain(h["text"]).replace(" ", "") for h in r["hits"]] for r in read(RUNS / "retrieval.jsonl")}
 
     def check(answers):
-        n = missing = far = total = 0
-        for a in answers:
+        """answers: pairs of answer and test question id (None: no passages were shown)."""
+        n = missing = far = total = seen = 0
+        for a, i in answers:
             total += 1
             q = quote.search(a)
             if not q or not plain(q.group(1)):
                 continue
             q = plain(q.group(1))
             n += 1
+            seen += i is not None and any(q.replace(" ", "") in h for h in shown[i])
             if q.replace(" ", "") not in solid:
                 missing += 1
                 t = tri(q.split())
                 far += not t or max(len(t & d) for d in doc_tri) < 0.5 * len(t)
-        return {"answers": total, "quotes": n, "missing": round(100 * missing / n, 1), "far": round(100 * far / n, 1)}
-    out = {"training_cards": check(r["answer"] for r in read(ROOT / "02_dataset/processed/train_long.jsonl"))}
+        return {"answers": total, "quotes": n, "missing": round(100 * missing / n, 1), "far": round(100 * far / n, 1),
+                "in_passages": round(100 * seen / n, 1) if answers[0][1] else None}
+    out = {"training_cards": check([(r["answer"], None) for r in read(ROOT / "02_dataset/processed/train_long.jsonl")])}
     for m in MODELS:
-        out[m] = {c: {k: check(r["answer"] for t in EVIDENCE_SEEDS[m] for r in run_rows(t, m, c)
-                               if TEST[r["id"]]["kind"] == k and not r.get("hit_max_new"))
+        out[m] = {c: {k: check([(r["answer"], r["id"] if c == "C3" else None) for t in EVIDENCE_SEEDS[m] for r in run_rows(t, m, c)
+                                if TEST[r["id"]]["kind"] == k and not r.get("hit_max_new")])
                       for k in ["answerable", "no_answer"]} for c in ["C2", "C3"]}
+    return out
+
+
+def retrieval_recall(miss):
+    """Share of answerable questions for which search found the reference page, and the needed fact, in the top k.
+
+    page: the reference page is among the passages. fact: the page is, or the passages hold the numbers of the
+    reference answer (its first three, years left out) from another page, as in 04_evaluation/retrieval_miss_analysis.py.
+    """
+    years = {str(y) for y in range(2015, 2030)}
+    rank = {r["id"]: r["rank"] or 999 for r in miss}
+    out = {"n": len(miss)}
+    for k, name in [(5, "retrieval.jsonl"), (10, "retrieval_top10.jsonl")]:
+        text = {r["id"]: " ".join(h["text"] for h in r["hits"]) for r in read(RUNS / name)}
+        page = {i: r <= k for i, r in rank.items()}
+
+        def numbers(i):
+            xs = [x.rstrip(",") for x in re.findall(r"\d[\d,]*(?:\.\d+)?", TEST[i]["gold_answer"])]
+            xs = list(dict.fromkeys(x for x in xs if len(x) >= 2 and x not in years))[:3]
+            return bool(xs) and all(x in text[i] for x in xs)
+        out[f"page{k}"] = round(100 * st.mean(page.values()), 1)
+        out[f"fact{k}"] = round(100 * st.mean(page[i] or numbers(i) for i in page), 1)
     return out
 
 
@@ -302,12 +332,7 @@ def main():
         "probe_items": len(read(RUNS / "probe/items.jsonl")),
     }
     miss = json.load(open(RUNS / "retrieval_misses.json"))
-    N["retrieval"] = {
-        "n": len(miss),
-        "recall5": round(100 * sum(r["hit"] for r in miss) / len(miss)),
-        "recall5_or_elsewhere": round(100 * sum(r["hit"] or r["fact_elsewhere"] for r in miss) / len(miss)),
-        "recall10": round(100 * sum((r["rank"] or 999) <= 10 for r in miss) / len(miss)),
-    }
+    N["retrieval"] = retrieval_recall(miss)
 
     # ---- training runs ----
     runs = {}
@@ -449,6 +474,7 @@ def main():
     N["stale_by_memory"] = stale_by_memory()
     N["copied_answers"] = copied_answers()
     N["invented_quotes"] = invented_quotes()
+    N["year_swap"] = json.load(open(ROOT / "04_evaluation/runs_review/year_swap/summary.json"))   # stale_probe.py
 
     # ---- judges ----
     agreement, leniency = judge_agreement()

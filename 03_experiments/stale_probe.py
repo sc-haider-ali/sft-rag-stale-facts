@@ -33,14 +33,22 @@ often the model gives the OLD value, fine-tuned vs base, on memorised vs not-mem
   effect = (old rate fine-tuned - old rate base) on memorised - the same on not memorised
 (averaged over both orders, paired bootstrap 95% CI over items; pooled over seeds per model).
 
+Year swap (added 2026-12-14): in the test above the trained value always has the older year, so a
+taste for older dates would look like memory. --swap-years repeats it with the two header years
+exchanged (trained value under the later year) and nothing else changed. --swap-years-summary joins
+both runs, so that each value carries each year equally often.
+
 Run:
   .venv/bin/python 03_experiments/stale_probe.py --make-items          # build changed passages (CPU)
   .venv/bin/python 03_experiments/stale_probe.py --model llama         # answer (GPU)
   .venv/bin/python 03_experiments/stale_probe.py --summary             # tables for all finished models
   .venv/bin/python 03_experiments/stale_probe.py --two-docs --model llama   # every finished adapter
   .venv/bin/python 03_experiments/stale_probe.py --two-docs-summary
+  .venv/bin/python 03_experiments/stale_probe.py --two-docs --swap-years --model llama
+  .venv/bin/python 03_experiments/stale_probe.py --swap-years-summary
 Outputs (gitignored): 04_evaluation/runs/probe/items.jsonl, <model>.jsonl, summary.json,
                       04_evaluation/runs/probe2/<model>__base.jsonl, <model>__<adapter>.jsonl, summary.json
+                      04_evaluation/runs_review/year_swap/ (same file names as probe2)
 """
 from __future__ import annotations
 
@@ -64,6 +72,8 @@ VAL = P.PROCESSED_DIR / "val_preaudit.jsonl"
 CHUNK_FILES = [P.SYNTH_DIR / "full" / "chunks.jsonl", P.SYNTH_DIR / "tables2" / "chunks.jsonl"]
 OUT = ROOT / "04_evaluation" / "runs" / "probe"
 OUT2 = ROOT / "04_evaluation" / "runs" / "probe2"
+OUT_SWAP = ROOT / "04_evaluation" / "runs_review" / "year_swap"
+SWAP_ADAPTERS = re.compile(r"(v2|long)_e3_s\d+")             # short and evidence cards, three epochs
 TWO_CONDS = {"T1o": (False, "old_first"), "T1n": (False, "new_first"),
              "T3o": (True, "old_first"), "T3n": (True, "new_first")}
 HEADER_RE = re.compile(r"^\[[^\]\n]*\|\s*\d{4}\]\s*\n")
@@ -370,11 +380,12 @@ def page_info() -> dict[str, tuple[str, int]]:
     return info
 
 
-def two_passages(it: dict, info: dict, order: str) -> list[str]:
+def two_passages(it: dict, info: dict, order: str, swap_years: bool = False) -> list[str]:
     title, year = info.get(it["url"], (it["url"].rsplit("/", 1)[-1], None))
     year = int(year) if year else 2025
-    old = f"[{title} | {year}]\n" + HEADER_RE.sub("", it["passage"], count=1)
-    new = f"[{title} | {year + 1}]\n" + HEADER_RE.sub("", it["changed_passage"], count=1)
+    y_old, y_new = (year + 1, year) if swap_years else (year, year + 1)
+    old = f"[{title} | {y_old}]\n" + HEADER_RE.sub("", it["passage"], count=1)
+    new = f"[{title} | {y_new}]\n" + HEADER_RE.sub("", it["changed_passage"], count=1)
     return [old, new] if order == "old_first" else [new, old]
 
 
@@ -384,18 +395,20 @@ def finished_adapters(model_name: str) -> list[str]:
                   if d.is_dir() and not d.name.startswith("pilot") and (d / "run_info.json").exists())
 
 
-def run_two_docs(model_name: str) -> None:
+def run_two_docs(model_name: str, swap_years: bool = False) -> None:
     """Base conditions once, then every finished adapter of this model that has no file yet."""
+    out_dir = OUT_SWAP if swap_years else OUT2
     import torch
     from peft import PeftModel
     from transformers import AutoTokenizer
     from run_test import generate
     from train_lora import load_base, sha256_file
 
-    OUT2.mkdir(parents=True, exist_ok=True)
+    out_dir.mkdir(parents=True, exist_ok=True)
     items, info = read(ITEMS), page_info()
-    todo = [a for a in finished_adapters(model_name) if not (OUT2 / f"{model_name}__{a}.jsonl").exists()]
-    base_file = OUT2 / f"{model_name}__base.jsonl"
+    adapters = [a for a in finished_adapters(model_name) if not swap_years or SWAP_ADAPTERS.fullmatch(a)]
+    todo = [a for a in adapters if not (out_dir / f"{model_name}__{a}.jsonl").exists()]
+    base_file = out_dir / f"{model_name}__base.jsonl"
     if not todo and base_file.exists():
         print(f"  {model_name}: nothing to do")
         return
@@ -410,7 +423,7 @@ def run_two_docs(model_name: str) -> None:
         rows = []
         for cond in conds:
             order = TWO_CONDS[cond][1]
-            prompts = [tok.apply_chat_template(PR.messages(it["question"], two_passages(it, info, order)),
+            prompts = [tok.apply_chat_template(PR.messages(it["question"], two_passages(it, info, order, swap_years)),
                                                add_generation_prompt=True, tokenize=False) for it in items]
             res = generate(model, tok, prompts, batch=16)
             for it, r in zip(items, res):
@@ -425,7 +438,7 @@ def run_two_docs(model_name: str) -> None:
             for r in rows:
                 f.write(json.dumps(r, ensure_ascii=False) + "\n")
         meta = {"model": model_name, "adapter": adapter, "items_sha256": sha256_file(ITEMS),
-                "prompt_hash": PR.prompt_hash(), "decoding": "greedy",
+                "prompt_hash": PR.prompt_hash(), "decoding": "greedy", "swap_years": swap_years,
                 "finished_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
         path.with_name(path.stem + "_info.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
 
@@ -445,7 +458,7 @@ def run_two_docs(model_name: str) -> None:
                      for r in read(P.ADAPTERS_DIR / model_name / a / "val_answers.jsonl")}
         rows = answer(["T3o", "T3n"])
         pid = {it["id"]: it["pair_id"] for it in items}
-        save(OUT2 / f"{model_name}__{a}.jsonl", [{**r, "memorised": memorised[pid[r["id"]]]} for r in rows], a)
+        save(out_dir / f"{model_name}__{a}.jsonl", [{**r, "memorised": memorised[pid[r["id"]]]} for r in rows], a)
     del model
     torch.cuda.empty_cache()
 
@@ -514,6 +527,103 @@ def two_docs_summary() -> None:
               f" {v['effect']:+.3f} {v['effect_95ci']}")
 
 
+def swap_years_summary() -> None:
+    """Original and swapped years together: per item the mean over seeds, orders and year labels.
+
+    trained: the trained value is given; older: the value under the older year is given. Balanced over
+    the two year labels, a taste for a date cancels out of the first and memory out of the second.
+    """
+    rng = random.Random(SEED)
+    half = random.Random(20261214)
+    items = read(ITEMS)
+    ids = [it["id"] for it in items]
+    year_value = {it["id"] for it in items if all(re.fullmatch(r"(19|20)\d\d", v) for v in it["old_values"])}
+    swapped_half = set(half.sample(ids, len(ids) // 2))
+
+    def rates(folder: Path, name: str) -> dict[str, tuple[float, float]]:
+        """id -> (share of trained value, share of changed value), mean over the two orders."""
+        by = {}
+        for r in read(folder / f"{name}.jsonl"):
+            by.setdefault(r["id"], []).append(r["label"])
+        return {i: (xs.count("keeps_memorised") / len(xs), xs.count("follows_document") / len(xs)) for i, xs in by.items()}
+
+    def ci(stat, groups) -> list[float]:
+        bs = sorted(stat(*[[rng.choice(g) for _ in g] for g in groups]) for _ in range(2000))
+        return [round(100 * bs[49], 1), round(100 * bs[1949], 1)]
+
+    mean = lambda xs: sum(xs) / max(len(xs), 1)  # noqa: E731
+    out = {}
+    for m in MODELS_ORDER:
+        for family, seeds in [("v2_e3", 3), ("long_e3", 1 if m == "phi4" else 3)]:
+            ads = [f"{family}_s{s}" for s in range(1, seeds + 1)]
+            if not all((OUT_SWAP / f"{m}__{a}.jsonl").exists() for a in ads):
+                continue
+            runs = {}                                    # (base|ft, orig|swap) -> id -> (trained, changed)
+            for lab, folder in [("orig", OUT2), ("swap", OUT_SWAP)]:
+                runs["base", lab] = rates(folder, f"{m}__base")
+                per = [rates(folder, f"{m}__{a}") for a in ads]
+                runs["ft", lab] = {i: tuple(mean([p[i][k] for p in per]) for k in (0, 1)) for i in ids}
+            knew = [{r["id"]: r["memorised"] for r in read(OUT_SWAP / f"{m}__{a}.jsonl")} for a in ads]
+            mem = [i for i in ids if 2 * sum(k[i] for k in knew) > len(ads)]
+            notm = [i for i in ids if i not in set(mem)]
+
+            def trained(i, who, labs):
+                return mean([runs[who, lab][i][0] for lab in labs])
+
+            def older(i, who):
+                return (runs[who, "orig"][i][0] + runs[who, "swap"][i][1]) / 2
+
+            e = {"seeds": len(ads), "n_memorised": len(mem), "n_not": len(notm)}
+            both = ("orig", "swap")
+            for name, labs_of in [("original", lambda i: ("orig",)), ("swapped", lambda i: ("swap",)), ("balanced", lambda i: both),
+                                  ("half_design", lambda i: ("swap",) if i in swapped_half else ("orig",))]:
+                def rise(sel):
+                    return mean([trained(i, "ft", labs_of(i)) - trained(i, "base", labs_of(i)) for i in sel])
+
+                def level(sel, who):
+                    return round(100 * mean([trained(i, who, labs_of(i)) for i in sel]), 1)
+                e[name] = {"base": level(ids, "base"), "ft": level(ids, "ft"),
+                           "mem_base": level(mem, "base"), "mem_ft": level(mem, "ft"),
+                           "not_base": level(notm, "base"), "not_ft": level(notm, "ft"),
+                           "rise": round(100 * rise(ids), 1), "rise_ci": ci(rise, [ids]),
+                           "effect": round(100 * (rise(mem) - rise(notm)), 1),
+                           "effect_ci": ci(lambda a, b: rise(a) - rise(b), [mem, notm])}
+                if name == "balanced":
+                    mem2, notm2 = [i for i in mem if i not in year_value], [i for i in notm if i not in year_value]
+                    e["balanced_without_year_values"] = {
+                        "n": len(mem2) + len(notm2), "effect": round(100 * (rise(mem2) - rise(notm2)), 1),
+                        "effect_ci": ci(lambda a, b: rise(a) - rise(b), [mem2, notm2])}
+            e["older_date"] = {"base": round(100 * mean([older(i, "base") for i in ids]), 1),
+                               "ft": round(100 * mean([older(i, "ft") for i in ids]), 1),
+                               "rise": round(100 * mean([older(i, "ft") - older(i, "base") for i in ids]), 1),
+                               "rise_ci": ci(lambda s: mean([older(i, "ft") - older(i, "base") for i in s]), [ids])}
+            # Added after seeing the result: base models often name both values and finetuned models one, so
+            # the older AND the newer date can rise together. A taste for older dates needs a larger rise for older.
+            def newer(i, who):
+                return (runs[who, "orig"][i][1] + runs[who, "swap"][i][0]) / 2
+
+            def changed(i, who):
+                return mean([runs[who, lab][i][1] for lab in both])
+
+            def gap(f, g):
+                diff = {i: (f(i, "ft") - g(i, "ft")) - (f(i, "base") - g(i, "base")) for i in ids}
+                bs = sorted(mean([diff[late.choice(ids)] for _ in ids]) for _ in range(2000))
+                return round(100 * mean(list(diff.values())), 1), [round(100 * bs[49], 1), round(100 * bs[1949], 1)]
+            late = random.Random(SEED)
+            level2 = lambda f, who: round(100 * mean([f(i, who) for i in ids]), 1)  # noqa: E731
+            e["newer_date"] = {"base": level2(newer, "base"), "ft": level2(newer, "ft")}
+            e["changed_value"] = {"base": level2(changed, "base"), "ft": level2(changed, "ft")}
+            e["older_minus_newer"], e["older_minus_newer_ci"] = gap(older, newer)
+            e["trained_minus_changed"], e["trained_minus_changed_ci"] = gap(lambda i, w: trained(i, w, both), changed)
+            names = {"base": [f"{m}__base"], "ft": [f"{m}__{a}" for a in ads]}
+            for who, files in names.items():
+                labs = [r["label"] for d in (OUT2, OUT_SWAP) for f in files for r in read(d / f"{f}.jsonl")]
+                e[f"names_both_{who}"] = round(100 * labs.count("both") / len(labs), 1)
+            out[f"{m}/{family}"] = e
+    (OUT_SWAP / "summary.json").write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(out, indent=2))
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--make-items", action="store_true")
@@ -523,17 +633,21 @@ def main() -> None:
     ap.add_argument("--summary", action="store_true")
     ap.add_argument("--two-docs", action="store_true", help="old-vs-new passages (needs --model)")
     ap.add_argument("--two-docs-summary", action="store_true")
+    ap.add_argument("--swap-years", action="store_true", help="with --two-docs: exchange the two header years")
+    ap.add_argument("--swap-years-summary", action="store_true")
     a = ap.parse_args()
     if a.make_items:
         make_items()
     if a.model and a.two_docs:
-        run_two_docs(a.model)
+        run_two_docs(a.model, a.swap_years)
     elif a.model:
         run_model(a.model, a.adapter, [c for c in a.conditions.split(",") if c] or None)
     if a.summary:
         summary()
     if a.two_docs_summary:
         two_docs_summary()
+    if a.swap_years_summary:
+        swap_years_summary()
 
 
 if __name__ == "__main__":
